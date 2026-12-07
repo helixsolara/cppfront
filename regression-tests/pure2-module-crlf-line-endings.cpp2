@@ -1,0 +1,11 @@
+//  Saved with CRLF line endings (.gitattributes keeps them on every
+//  checkout): cppfront reads it as it reads LF, on every system.
+
+export module crlf;
+
+export greeting: (name: std::string) -> std::string = {
+    if name.empty() {
+        return "Hello";
+    }
+    return "Hello " + name;
+}

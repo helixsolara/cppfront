@@ -1079,8 +1079,22 @@ public:
             }
         };
 
+        //  Reads the next line into buf without its line ending. getline drops
+        //  the \n; a file saved with CRLF endings still leaves its \r on
+        //  systems that don't translate them (all but Windows), so drop that too
+        auto read_line = [&]() -> bool {
+            if (!in.getline(&buf[0], max_line_len)) {
+                return false;
+            }
+            auto const length = std::char_traits<char>::length(&buf[0]);
+            if (length > 0 && buf[length - 1] == '\r') {
+                buf[length - 1] = '\0';
+            }
+            return true;
+        };
+
         auto first_line = true;
-        while (in.getline(&buf[0], max_line_len)) {
+        while (read_line()) {
 
             //  Drop a UTF-8 byte order mark, which editors such as Visual Studio
             //  may write at the start of a file; it isn't part of the source
@@ -1104,7 +1118,7 @@ public:
                 add_preprocessor_line();
                 while (
                     pre.has_continuation
-                    && in.getline(&buf[0], max_line_len)
+                    && read_line()
                     )
                 {
                     add_preprocessor_line();
@@ -1157,7 +1171,7 @@ public:
                             unchecked_narrow<lineno_t>(std::ssize(lines)-1),
                             errors
                         )
-                        && in.getline(&buf[0], max_line_len)
+                        && read_line()
                         )
                     {
                         lines.push_back({ &buf[0], source_line::category::cpp2 });
