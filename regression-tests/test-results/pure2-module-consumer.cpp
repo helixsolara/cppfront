@@ -6,25 +6,62 @@
 
 #include "cpp2util.h"
 
+//  Imports the 'shapes' module built from the pure2-module-*.cpp2 units
+//  and uses each kind of exported declaration.
+
+import shapes;
 #line 1 "pure2-module-consumer.cpp2"
+
+#line 9 "pure2-module-consumer.cpp2"
+namespace yards {
+    using namespace units;
+
+    class yard;
+        
+
+#line 17 "pure2-module-consumer.cpp2"
+}
 
 
 //=== Cpp2 type definitions and function declarations ===========================
 
 #line 1 "pure2-module-consumer.cpp2"
-//  Imports the 'shapes' module built from the pure2-module-*.cpp2 units
-//  and uses each kind of exported declaration.
-
-import shapes;
 
 #line 6 "pure2-module-consumer.cpp2"
+//  A using-directive for a module's namespace, in a namespace that also
+//  declares a type: the import must come before the types' forward
+//  declarations, which the directive is emitted with
+#line 9 "pure2-module-consumer.cpp2"
+namespace yards {
+    using namespace units;
+
+    class yard {
+        public: cpp2::i32 feet {3}; 
+        public: yard() = default;
+        public: yard(yard const&) = delete; /* No 'that' constructor, suppress copy */
+        public: auto operator=(yard const&) -> void = delete;
+
+#line 14 "pure2-module-consumer.cpp2"
+    };
+
+    [[nodiscard]] auto inches_in_a_yard() -> cpp2::i32;
+}
+
 auto main() -> int;
 
 //=== Cpp2 function definitions =================================================
 
 #line 1 "pure2-module-consumer.cpp2"
 
-#line 6 "pure2-module-consumer.cpp2"
+#line 9 "pure2-module-consumer.cpp2"
+namespace yards {
+    using namespace units;
+
+#line 16 "pure2-module-consumer.cpp2"
+    [[nodiscard]] auto inches_in_a_yard() -> cpp2::i32 { return to_inches(yard().feet);  }
+}
+
+#line 19 "pure2-module-consumer.cpp2"
 auto main() -> int{
     rectangle r {3.0, -4.0}; 
     std::cout << "area (negative side clamped): " + cpp2::to_string(CPP2_UFCS(area)(cpp2::move(r))) + "\n";
@@ -36,6 +73,7 @@ auto main() -> int{
     std::cout << "labeled: " + cpp2::to_string(item.label) + " = " + cpp2::to_string(item.value) + "\n";
 
     std::cout << "inches in 3 feet: " + cpp2::to_string(units::to_inches(3)) + "\n";
+    std::cout << "inches in a yard: " + cpp2::to_string(yards::inches_in_a_yard()) + "\n";
 
     auto c {color::green}; 
     std::cout << "color: " + cpp2::to_string(CPP2_UFCS(to_string)(cpp2::move(c))) + "\n";

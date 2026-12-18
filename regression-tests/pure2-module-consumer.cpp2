@@ -3,6 +3,19 @@
 
 import shapes;
 
+//  A using-directive for a module's namespace, in a namespace that also
+//  declares a type: the import must come before the types' forward
+//  declarations, which the directive is emitted with
+yards: namespace = {
+    using units::_ ;
+
+    yard: type = {
+        public feet: i32 = 3;
+    }
+
+    inches_in_a_yard: () -> i32 = to_inches(yard().feet);
+}
+
 main: () = {
     r: rectangle = (3.0, -4.0);
     std::cout << "area (negative side clamped): (r.area())$\n";
@@ -14,6 +27,7 @@ main: () = {
     std::cout << "labeled: (item.label)$ = (item.value)$\n";
 
     std::cout << "inches in 3 feet: (units::to_inches(3))$\n";
+    std::cout << "inches in a yard: (yards::inches_in_a_yard())$\n";
 
     c := color::green;
     std::cout << "color: (c.to_string())$\n";
