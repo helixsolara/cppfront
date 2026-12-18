@@ -24,6 +24,10 @@ For convenience, you can shorten the name to any unique prefix not shared with a
 
 Prints an abbreviated version of this documentation page.
 
+### `-cpp-std` _20|23|26_
+
+States the C++ standard the output is meant for. The output is the same; it records the target, and compiling it as an older standard is an error that says so. Without the option there is no target and no check.
+
 ### `-import-std`, `-im`
 
 Makes the entire C++ standard library (namespace `std::`) available via a module `import std.compat;` (which implies `import std;`).

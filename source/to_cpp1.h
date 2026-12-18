@@ -112,6 +112,17 @@ static cmdline_processor::register_flag cmd_include_std(
     []{ flag_include_std = true; }
 );
 
+//  The C++ standard the output is meant to be compiled with, empty for no
+//  stated target. cpp2util.h refuses to compile the output as anything older
+static auto flag_cpp_std = std::string{};
+static cmdline_processor::register_flag cmd_cpp_std(
+    0,
+    "cpp-std 20|23|26",
+    "Target C++ standard - compiling the output as an older one is an error",
+    nullptr,
+    [](std::string const& std) { flag_cpp_std = std; }
+);
+
 static auto flag_cpp2_only = false;
 static cmdline_processor::register_flag cmd_cpp2_only(
     0,
@@ -1863,6 +1874,10 @@ public:
             }
             else if (flag_import_std) {
                 printer.print_extra( "#define CPP2_IMPORT_STD          Yes\n" );
+            }
+
+            if (!flag_cpp_std.empty()) {
+                printer.print_extra( "#define CPP2_TARGET_STD          " + flag_cpp_std + "\n" );
             }
 
             if (flag_no_exceptions) {
