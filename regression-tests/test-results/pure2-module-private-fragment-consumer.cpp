@@ -6,16 +6,16 @@
 
 #include "cpp2util.h"
 
+//  Uses the module 'greeter' (pure2-module-private-fragment.cpp2), whose
+//  function bodies are in its private module fragment, except those of
+//  templates
+import greeter;
 #line 1 "pure2-module-private-fragment-consumer.cpp2"
 
 
 //=== Cpp2 type definitions and function declarations ===========================
 
 #line 1 "pure2-module-private-fragment-consumer.cpp2"
-//  Uses the module 'greeter' (pure2-module-private-fragment.cpp2), whose
-//  function bodies are in its private module fragment, except those of
-//  templates
-import greeter;
 
 #line 6 "pure2-module-private-fragment-consumer.cpp2"
 auto main() -> int;

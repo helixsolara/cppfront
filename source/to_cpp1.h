@@ -2056,8 +2056,27 @@ public:
             printer.print_extra( "\n//=== Cpp2 type declarations ====================================================\n\n" );
         }
 
+        //  A file that isn't a module unit gets its leading imports here, after
+        //  cpp2util and ahead of the types' forward declarations, which can
+        //  name what they import (a using-directive in a namespace that also
+        //  declares types). A file without Cpp2 passes through unchanged
+        auto const leading_imports =
+            !source.is_module() && source.has_cpp2()
+            ? source.get_leading_import_lines()
+            : std::span<const source_line>{};
+
         if (!source.is_module()) {
             print_cpp2util();
+            for (auto const& line : leading_imports)
+            {
+                //  Skip dummy line we added to make 0-vs-1-based offsets readable
+                if (curr_lineno != 0) {
+                    if (!emit_cpp1_line(line)) {
+                        return {};
+                    }
+                }
+                ++curr_lineno;
+            }
         }
 
         if (
@@ -2144,7 +2163,7 @@ public:
         }
 
         assert (printer.get_phase() == positional_printer::phase1_type_defs_func_decls);
-        for (auto const& line : source.get_non_module_lines())
+        for (auto const& line : source.get_non_module_lines().subspan(leading_imports.size()))
         {
             //  Skip dummy line we added to make 0-vs-1-based offsets readable
             if (curr_lineno != 0)

@@ -958,6 +958,7 @@ class source
     std::vector<error_entry>& errors;
     std::vector<source_line>  lines;
     std::ptrdiff_t            module_lines           = 0;
+    std::ptrdiff_t            leading_import_lines   = 0;   // in a file that isn't a module unit
     bool                      module_directive_found = false;
     lineno_t                  private_fragment_line  = 0;   // 'module :private;', or 0
     bool                      cpp1_found             = false;
@@ -1213,6 +1214,12 @@ public:
                         if (is_module()) {
                             module_lines = std::ssize(lines);
                         }
+                        //  Imports before any other code in a file that isn't a
+                        //  module unit, which are emitted ahead of the forward
+                        //  declarations, since those can name what they import
+                        else if (!cpp1_found && !cpp2_found) {
+                            leading_import_lines = std::ssize(lines);
+                        }
                     }
                     else {
                         auto stats = process_cpp_line(
@@ -1294,6 +1301,14 @@ public:
     auto get_non_module_lines() const -> std::span<const source_line>
     {
         return {lines.data() + module_lines, lines.data() + lines.size()};
+    }
+
+    //  In a file that isn't a module unit, the lines up to the last import
+    //  that comes before any other code, the comments and blank lines among
+    //  them included; empty in a module unit, whose imports are module lines
+    auto get_leading_import_lines() const -> std::span<const source_line>
+    {
+        return {lines.data(), lines.data() + leading_import_lines};
     }
 
     //-----------------------------------------------------------------------
