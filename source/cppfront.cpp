@@ -43,6 +43,17 @@ auto main(
         return EXIT_SUCCESS;
     }
 
+    if (
+        !flag_cpp_std.empty()
+        && flag_cpp_std != "20"
+        && flag_cpp_std != "23"
+        && flag_cpp_std != "26"
+        )
+    {
+        std::cerr << "cppfront: error: -cpp-std takes 20, 23 or 26, not '" << flag_cpp_std << "'\n";
+        return EXIT_FAILURE;
+    }
+
     if (cmdline.arguments().empty()) {
         std::cerr << "cppfront: error: no input files (try -help)\n";
         return EXIT_FAILURE;
