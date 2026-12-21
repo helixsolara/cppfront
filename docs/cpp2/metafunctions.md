@@ -508,6 +508,36 @@ group_end:    (this, g: bstring<CharT>) -> int;
 
 
 
+### For reflection
+
+#### `reflect`
+
+A `reflect` type records its name and either its data members or, for an `@enum` or `@flag_enum`, its enumerators, so that code can read them through `cpp2::refl`. It must be the last metafunction, so that it sees what the others leave.
+
+```cpp title="Reflecting on a type" hl_lines="1"
+point: @struct @reflect type = { x: int = 1; y: int = 2; }
+
+main: () =
+{
+    p: point = ();
+    cpp2::refl::for_each_field(p, :(name, value) = {
+        std::cout << name << " = " << value << "\n";
+    });
+}
+```
+
+| `cpp2::refl` | Gives |
+|---|---|
+| `type_name<T>()` | The type's name, without template arguments |
+| `field_names<T>()` | A `std::array` of the data members' names, in the order declared |
+| `field_count<T>()` | How many data members there are |
+| `for_each_field(object, visit)` | Calls `visit(name, field)` for each data member; `field` can be changed if `object` can |
+| `enumerators<E>()` | A `std::array` of `{ name, value }`, in the order declared; a `@flag_enum`'s generated `none` is last |
+
+Private data members are included. Base types and `@union` types are not supported yet.
+
+Where the compiler has C++26 reflection (`CPP2_HAS_REFLECTION` is 1), `for_each_field` reads the members through `std::meta`; elsewhere it uses what `@reflect` wrote into the type, with the same results. Define `CPP2_NO_STD_REFLECTION` to use the latter everywhere. Only `@reflect` types can be reflected on, on every compiler.
+
 ### Helpers and utilities
 
 

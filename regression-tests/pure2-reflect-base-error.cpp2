@@ -1,0 +1,2 @@
+base: @polymorphic_base type = { }
+bad: @reflect type = { this: base = (); x: int = 0; }

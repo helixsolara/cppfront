@@ -66,6 +66,15 @@
     #endif
 #endif
 
+//  1 when the compiler and library have C++26 reflection, else 0. Define
+//  CPP2_NO_STD_REFLECTION to use cpp2::refl's generated metadata everywhere
+#undef CPP2_HAS_REFLECTION
+#if !defined(CPP2_NO_STD_REFLECTION) && defined(__cpp_impl_reflection) && defined(__cpp_lib_reflection)
+    #define CPP2_HAS_REFLECTION 1
+#else
+    #define CPP2_HAS_REFLECTION 0
+#endif
+
 #undef CPP2_USE_SOURCE_LOCATION
 #if defined(__cpp_lib_source_location)
     #define CPP2_USE_SOURCE_LOCATION Yes
@@ -276,6 +285,7 @@
     #endif
     #include <algorithm>
     #include <any>
+    #include <array>
     #include <cerrno>
     #include <compare>
     #include <concepts>
@@ -320,6 +330,11 @@
     #include <utility>
     #include <variant>
     #include <vector>
+#endif
+
+//  'import std' exports std::meta; every other path has to include it
+#if CPP2_HAS_REFLECTION && !(defined(CPP2_IMPORT_STD) && defined(__cpp_lib_modules))
+    #include <meta>
 #endif
 
 // Required for pure Cpp2 tests to pass on MSVC
@@ -3189,5 +3204,75 @@ using cpp2::cpp2_new;
 #ifdef __clang__
     #pragma clang diagnostic pop
 #endif
+
+//-----------------------------------------------------------------------
+//
+//  cpp2::refl - reflection over types that apply @reflect
+//
+//  The fields come from C++26 reflection where the compiler has it, and
+//  otherwise from what @reflect wrote into the type. Both give the same
+//  names, order and fields, private ones included
+//
+//-----------------------------------------------------------------------
+//
+namespace cpp2::refl {
+
+template<typename E>
+struct enumerator
+{
+    std::string_view name;
+    E value;
+};
+
+template<typename T>
+concept reflected = requires { std::remove_cvref_t<T>::_cpp2_reflect_name(); };
+
+template<typename T>
+concept reflected_fields = reflected<T> && requires { std::remove_cvref_t<T>::_cpp2_reflect_field_names(); };
+
+template<typename E>
+concept reflected_enum = reflected<E> && requires { std::remove_cvref_t<E>::_cpp2_reflect_enumerators(); };
+
+template<reflected T>
+constexpr auto type_name() -> std::string_view
+{
+    return std::remove_cvref_t<T>::_cpp2_reflect_name();
+}
+
+template<reflected_fields T>
+constexpr auto field_names()
+{
+    return std::remove_cvref_t<T>::_cpp2_reflect_field_names();
+}
+
+template<reflected_fields T>
+constexpr auto field_count() -> std::size_t
+{
+    return field_names<T>().size();
+}
+
+//  Calls visit(name, field) for each field in the order declared
+template<reflected_fields T, typename F>
+constexpr auto for_each_field(T&& object, F&& visit) -> void
+{
+#if CPP2_HAS_REFLECTION
+    template for (constexpr auto member : std::define_static_array(
+        std::meta::nonstatic_data_members_of(^^std::remove_cvref_t<T>, std::meta::access_context::unchecked())))
+    {
+        visit(std::meta::identifier_of(member), object.[:member:]);
+    }
+#else
+    std::remove_cvref_t<T>::_cpp2_reflect_fields(object, visit);
+#endif
+}
+
+//  The enumerators of an @enum or @flag_enum, in the order declared
+template<reflected_enum E>
+constexpr auto enumerators()
+{
+    return std::remove_cvref_t<E>::_cpp2_reflect_enumerators();
+}
+
+}
 
 #endif // CPP2_CPP2UTIL_H

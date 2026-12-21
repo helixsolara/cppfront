@@ -1,0 +1,71 @@
+point: @reflect type =
+{
+    x: int = 1;
+    name: std::string = "origin";
+    public operator=: (out this) = { }
+}
+
+size: @struct @reflect type =
+{
+    width: int = 2;
+    height: int = 3;
+}
+
+nothing: @reflect type =
+{
+    public operator=: (out this) = { }
+}
+
+color: @enum @reflect type = { red; green; blue; }
+
+box: @reflect <T> type =
+{
+    content: T = ();
+    public operator=: (out this) = { }
+}
+
+permission: @flag_enum @reflect type = { read; write; }
+
+show_type: <T> () =
+{
+    std::cout << cpp2::refl::type_name<T>() << " has " << cpp2::refl::field_count<T>() << " fields:";
+    for cpp2::refl::field_names<T>() do (name) {
+        std::cout << " " << name;
+    }
+    std::cout << "\n";
+}
+
+show_fields: (value) =
+{
+    cpp2::refl::for_each_field(value, :(name, field) = {
+        std::cout << "    " << name << " = " << field << "\n";
+    });
+}
+
+main: () =
+{
+    show_type<point>();
+    show_type<size>();
+    show_type<nothing>();
+    show_type<box<int>>();
+
+    p: point = ();
+    show_fields(p);
+
+    s: size = (4, 5);
+    cpp2::refl::for_each_field(s, :(name, inout field) = {
+        _ = name;
+        field *= 10;
+    });
+    show_fields(s);
+
+    std::cout << cpp2::refl::type_name<color>() << ":";
+    for cpp2::refl::enumerators<color>() do (e) {
+        std::cout << " " << e.name << "=" << e.value.get_raw_value() as int;
+    }
+    std::cout << "\n" << cpp2::refl::type_name<permission>() << ":";
+    for cpp2::refl::enumerators<permission>() do (e) {
+        std::cout << " " << e.name << "=" << e.value.get_raw_value() as int;
+    }
+    std::cout << "\n";
+}
