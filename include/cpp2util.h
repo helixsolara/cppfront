@@ -1246,18 +1246,21 @@ constexpr auto assert_not_zero(auto&& arg CPP2_SOURCE_LOCATION_PARAM_WITH_DEFAUL
     requires (std::is_integral_v<CPP2_TYPEOF(arg)> && \
               requires { std::size(x); std::ssize(x); x[arg]; std::begin(x) + 2; }) \
 { \
-    auto max = [&]() -> auto { \
+    auto const max = [&]() -> auto { \
         if constexpr (std::is_signed_v<CPP2_TYPEOF(arg)>) { return std::ssize(x); } \
         else { return std::size(x); } \
-    }; \
-    auto msg = "out of bounds access attempt detected - attempted access at index " + std::to_string(arg) + ", "; \
-    if (max() > 0 ) { \
-        msg += "[min,max] range is [0," + std::to_string(max()-1) + "]"; \
-    } \
-    else { \
-        msg += "but container is empty"; \
-    } \
-    if (!(0 <= arg && arg < max())) { \
+    }(); \
+    if (!(0 <= arg && arg < max)) { \
+        /* The message is built only for a violation: building it for every */ \
+        /* subscript (a string, its appends, an allocation) was most of the  */ \
+        /* cost of a checked subscript in a hot loop                         */ \
+        auto msg = "out of bounds access attempt detected - attempted access at index " + std::to_string(arg) + ", "; \
+        if (max > 0 ) { \
+            msg += "[min,max] range is [0," + std::to_string(max-1) + "]"; \
+        } \
+        else { \
+            msg += "but container is empty"; \
+        } \
         bounds_safety.report_violation(msg.c_str()  CPP2_SOURCE_LOCATION_ARG); \
     } \
     return CPP2_FORWARD(x) [ arg ]; \
