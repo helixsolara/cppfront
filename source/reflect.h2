@@ -1788,6 +1788,70 @@ hashable: (inout t: meta::type_declaration) =
 
 //-----------------------------------------------------------------------
 //
+//  reflect
+//
+//  Records a type's name and its fields, or an enum's enumerators, for
+//  cpp2::refl. It must be the last metafunction, so it sees the members
+//  the others leave
+//
+reflect: (inout t: meta::type_declaration) =
+{
+    objects := t.get_member_objects();
+
+    is_enum := false;
+    names: std::vector<std::string> = ();
+    for objects do (o)
+    {
+        t.require( o.name() != "this",
+                   "@reflect does not support base types yet" );
+        t.require( o.name() != "_discriminator",
+                   "@reflect does not support @union types" );
+        if o.name() == "_value" {
+            is_enum = true;
+        }
+        else {
+            names.push_back( o.name() as std::string );
+        }
+    }
+
+    t.add_member( "    _cpp2_reflect_name: () -> std::string_view == \"(t.name())$\";" );
+
+    if is_enum
+    {
+        list: std::string = "";
+        count := 0;
+        for t.get_member_aliases() do (e)
+        {
+            if count > 0 {
+                list += ", ";
+            }
+            list += "cpp2::refl::enumerator<(t.name())$>(\"(e.name())$\", (t.name())$::(e.name())$)";
+            count++;
+        }
+        t.add_member( "    _cpp2_reflect_enumerators: () -> std::array<cpp2::refl::enumerator<(t.name())$>, (count)$> == { return ((list)$); }" );
+    }
+    else
+    {
+        list: std::string = "";
+        visits: std::string = "";
+        count := 0;
+        for names do (name)
+        {
+            if count > 0 {
+                list += ", ";
+            }
+            list += "\"(name)$\"";
+            visits += " visit(std::string_view(\"(name)$\"), self.(name)$);";
+            count++;
+        }
+        t.add_member( "    _cpp2_reflect_field_names: () -> std::array<std::string_view, (count)$> == { return ((list)$); }" );
+        t.add_member( "    _cpp2_reflect_fields: (inout self, inout visit) = {(visits)$ }" );
+    }
+}
+
+
+//-----------------------------------------------------------------------
+//
 //  basic_value
 //
 //  A regular type: copyable, plus has public default construction
@@ -8635,6 +8699,7 @@ apply_metafunctions: (
     }
 
     //  For each metafunction, apply it
+    reflected := false;
     for n.metafunctions
     do  (meta)
     {
@@ -8649,6 +8714,11 @@ apply_metafunctions: (
             args.push_back( arg.to_string() );
 
         rtype.set_metafunction_name( name, args );
+
+        if reflected {
+            error( "@reflect must be the last metafunction, after @(name)$" );
+            return false;
+        }
 
         //  Dispatch
         //
@@ -8714,6 +8784,10 @@ apply_metafunctions: (
         }
         else if name == "print" {
             print( rtype );
+        }
+        else if name == "reflect" {
+            reflect( rtype );
+            reflected = true;
         }
         else if name == "noisy" {
             noisy( rtype );

@@ -1,0 +1,10 @@
+point has 2 fields: x name
+size has 2 fields: width height
+nothing has 0 fields:
+box has 1 fields: content
+    x = 1
+    name = origin
+    width = 40
+    height = 50
+color: red=0 green=1 blue=2
+permission: read=1 write=2 none=0
