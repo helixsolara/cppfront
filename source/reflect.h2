@@ -374,6 +374,7 @@ function_declaration: @copy_constructible type =
     is_assignment_with_in_that   : (this) -> bool = n*.is_assignment_with_in_that();
     is_assignment_with_move_that : (this) -> bool = n*.is_assignment_with_move_that();
     is_destructor                : (this) -> bool = n*.is_destructor();
+    is_coroutine                 : (this) -> bool = n*.is_coroutine();
 
     is_copy_or_move              : (this) -> bool = is_constructor_with_that() || is_assignment_with_that();
 
@@ -1468,6 +1469,7 @@ return_statement: @copy_constructible type =
     }
 
     has_expression: (this) -> bool       = n*.has_expression();
+    is_co_return  : (this) -> bool       = n*.identifier* == "co_return";
 
     get_expression: (this) -> expression = (n*.get_expression(), this);
 }

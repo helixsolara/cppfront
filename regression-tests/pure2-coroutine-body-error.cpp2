@@ -1,0 +1,22 @@
+returns: () -> task = {
+    co_await ready();
+    return;
+}
+inspected: (i: int) -> task = {
+    std::cout << inspect i -> std::string {
+        is 0 = co_await name();
+        is _ = "other";
+    };
+    co_return;
+}
+next_clause: () -> task = {
+    i := 0;
+    do {
+        i++;
+    } next co_await ready() while i < 3;
+    co_return;
+}
+asserted: () -> task = {
+    assert(co_await ready());
+    co_return;
+}

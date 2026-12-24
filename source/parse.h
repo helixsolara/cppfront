@@ -27,7 +27,7 @@ auto violates_lifetime_safety = false;
 //
 
 //G prefix-operator:
-//G     one of  '!' '-' '+'
+//G     one of  '!' '-' '+' 'co_await'
 //GT     parameter-direction
 //G
 auto is_prefix_operator(token const& tok)
@@ -38,6 +38,8 @@ auto is_prefix_operator(token const& tok)
           case lexeme::Minus:
           case lexeme::Plus:
         return true;
+    break;case lexeme::Keyword:
+        return tok == "co_await";
     break;default:
         return false;
     }
@@ -599,6 +601,7 @@ struct expression_node
     std::unique_ptr<assignment_expression_node> expr;
     int num_subexpressions = 0;
     expression_statement_node const* my_statement = {};
+    token const* yield_token = {};     // 'co_yield', when the expression is yielded
 
     expression_node();
 
@@ -1291,6 +1294,9 @@ auto prefix_expression_node::to_string() const
     for (auto const& x : ops) {
         assert (x);
         ret += x->as_string_view();
+        if (*x == "co_await") {
+            ret += " ";
+        }
     }
 
     assert (expr);
@@ -3059,6 +3065,10 @@ struct function_type_node
 
     std::vector<std::unique_ptr<contract_node>> contracts;
 
+    //  The first co_await, co_yield or co_return in the function's own body,
+    //  which makes it a coroutine
+    token const* coroutine_keyword = {};
+
     function_type_node(declaration_node* decl);
 
     //  API
@@ -3925,6 +3935,7 @@ public:
 
     auto is_function () const -> bool
         { return type.index() == a_function;  }
+    auto is_coroutine() const -> bool;
     auto is_object   () const -> bool
         { return type.index() == an_object;   }
     auto is_object_with_function_typeid() const -> bool
@@ -4867,6 +4878,16 @@ auto function_type_node::nth_parameter_type_name(int n) const
     }
     //  Else
     return "";
+}
+
+
+auto declaration_node::is_coroutine() const
+    -> bool
+{
+    return
+        is_function()
+        && std::get<a_function>(type)->coroutine_keyword
+        ;
 }
 
 
@@ -7097,6 +7118,7 @@ private:
                     peek(1)->type() == lexeme::LeftParen
                     || peek(1)->type() == lexeme::Identifier
                     || is_literal(peek(1)->type())
+                    || *peek(1) == "co_await"
                     )
                 && !deref_then_call
                 )
@@ -7230,6 +7252,9 @@ private:
             next()
             )
         {
+            if (curr() == "co_await" && !mark_coroutine(curr())) {
+                return {};
+            }
             n->ops.push_back(&curr());
         }
         if ((n->expr = postfix_expression())) {
@@ -7630,6 +7655,15 @@ private:
         expression_node::current_expressions.push_back(n.get());
         auto guard = finally([&]{ expression_node::current_expressions.pop_back(); });
 
+        //  As in C++, co_yield takes a whole assignment-expression
+        if (!done() && curr() == "co_yield") {
+            if (!mark_coroutine(curr())) {
+                return {};
+            }
+            n->yield_token = &curr();
+            next();
+        }
+
         if (!(n->expr = assignment_expression(allow_angle_operators))) {
             return {};
         }
@@ -7958,6 +7992,11 @@ private:
             return {};
         }
 
+        //  These are never names: they begin an expression or a statement
+        if (curr() == "co_await" || curr() == "co_yield" || curr() == "co_return") {
+            return {};
+        }
+
         auto n = std::make_unique<unqualified_id_node>();
 
         n->identifier = &curr();
@@ -8042,12 +8081,6 @@ private:
             next();
         }
 
-        else {
-             if (*n->identifier == "co_await" || *n->identifier == "co_yield") {
-                error( "(temporary alpha limitation) coroutines are not yet supported in Cpp2", false);
-                return {};
-            }
-        }
 
         return n;
     }
@@ -8324,17 +8357,41 @@ private:
     }
 
 
+    //  Records that the function being parsed, a function expression
+    //  included, is a coroutine because of keyword
+    auto mark_coroutine(token const& keyword)
+        -> bool
+    {
+        for (auto it = current_declarations.rbegin(); it != current_declarations.rend(); ++it) {
+            if (*it && (*it)->is_function()) {
+                auto& func = std::get<declaration_node::a_function>((*it)->type);
+                if (!func->coroutine_keyword) {
+                    func->coroutine_keyword = &keyword;
+                }
+                return true;
+            }
+        }
+        error( "'" + keyword.to_string() + "' can only be used inside a function", false);
+        return false;
+    }
+
+
     //G return-statement:
     //G     return expression? ';'
+    //G     co_return expression? ';'
     //G
     auto return_statement()
         -> std::unique_ptr<return_statement_node>
     {
         if (
             curr().type() != lexeme::Keyword
-            || curr() != "return"
+            || (curr() != "return" && curr() != "co_return")
             )
         {
+            return {};
+        }
+
+        if (curr() == "co_return" && !mark_coroutine(curr())) {
             return {};
         }
 

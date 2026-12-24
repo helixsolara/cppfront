@@ -1,0 +1,106 @@
+#include <coroutine>
+#include <exception>
+#include <iostream>
+#include <string>
+#include <utility>
+
+//  A lazy task, awaited once and only as an rvalue
+template<typename T>
+struct task {
+    struct promise_type {
+        T value{};
+        std::coroutine_handle<> then = std::noop_coroutine();
+        task get_return_object() { return task{ std::coroutine_handle<promise_type>::from_promise(*this) }; }
+        std::suspend_always initial_suspend() noexcept { return {}; }
+        struct last {
+            bool await_ready() noexcept { return false; }
+            std::coroutine_handle<> await_suspend(std::coroutine_handle<promise_type> h) noexcept { return h.promise().then; }
+            void await_resume() noexcept {}
+        };
+        last final_suspend() noexcept { return {}; }
+        void return_value(T v) { value = std::move(v); }
+        void unhandled_exception() { std::terminate(); }
+    };
+
+    std::coroutine_handle<promise_type> handle;
+    explicit task(std::coroutine_handle<promise_type> h) : handle{h} {}
+    task(task&& that) noexcept : handle{std::exchange(that.handle, {})} {}
+    ~task() { if (handle) { handle.destroy(); } }
+
+    auto operator co_await() && {
+        struct waiter {
+            std::coroutine_handle<promise_type> handle;
+            bool await_ready() noexcept { return false; }
+            std::coroutine_handle<> await_suspend(std::coroutine_handle<> then) noexcept { handle.promise().then = then; return handle; }
+            T await_resume() { return std::move(handle.promise().value); }
+        };
+        return waiter{handle};
+    }
+};
+
+template<typename T>
+T get(task<T> t) { t.handle.resume(); return std::move(t.handle.promise().value); }
+
+//  A coroutine that runs at once and frees itself, and the point it waits at
+struct job {
+    struct promise_type {
+        job get_return_object() { return {}; }
+        std::suspend_never initial_suspend() noexcept { return {}; }
+        std::suspend_never final_suspend() noexcept { return {}; }
+        void return_void() {}
+        void unhandled_exception() { std::terminate(); }
+    };
+};
+inline std::coroutine_handle<> paused;
+struct suspend_here {
+    bool await_ready() noexcept { return false; }
+    void await_suspend(std::coroutine_handle<> h) noexcept { paused = h; }
+    void await_resume() noexcept {}
+};
+
+one: () -> task<int> = { co_return 1; }
+
+add: (a: int) -> task<int> = {
+    b := co_await one();
+    co_return a + b;
+}
+
+twice: (move t: task<int>) -> task<int> = { co_return 2 * co_await t; }
+
+checks: () -> task<bool> = {
+    between := 0 < co_await one() < 3;
+    none := !(co_await one() == 2);
+    co_return between && none;
+}
+
+counter: type = {
+    public start: int = 40;
+    operator=: (out this) = { }
+    total: (this) -> task<int> = { co_return start + co_await one(); }
+}
+
+lambdas: () -> task<int> = {
+    five := :() -> task<int> = { co_return 5; };
+    co_return co_await five();
+}
+
+//  What the caller passes is gone before the coroutine reads it
+show: (copied: std::string, move moved: std::string, generic: _) -> job = {
+    co_await suspend_here();
+    std::cout << copied << ", " << moved << ", " << generic << "\n";
+}
+
+made: () -> std::string = "a string long enough to be on the heap";
+
+main: () = {
+    std::cout << get(add(co_await_free())) << "\n";
+    std::cout << get(one().twice()) << "\n";
+    std::cout << std::boolalpha << get(checks()) << "\n";
+    c: counter = ();
+    std::cout << get(c.total()) << "\n";
+    std::cout << get(lambdas()) << "\n";
+    _ = show(made(), made(), made());
+    paused.resume();
+}
+
+co_await_free: () -> int = 41;

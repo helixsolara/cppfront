@@ -1,0 +1,62 @@
+#include <coroutine>
+#include <exception>
+#include <iostream>
+#include <utility>
+
+//  A generator that can be sent a value back
+struct numbers {
+    struct promise_type {
+        int value = 0;
+        int sent = 0;
+        numbers get_return_object() { return numbers{ std::coroutine_handle<promise_type>::from_promise(*this) }; }
+        std::suspend_always initial_suspend() noexcept { return {}; }
+        std::suspend_always final_suspend() noexcept { return {}; }
+        auto yield_value(int v) {
+            value = v;
+            struct waiter {
+                promise_type& promise;
+                bool await_ready() noexcept { return false; }
+                void await_suspend(std::coroutine_handle<>) noexcept {}
+                int await_resume() noexcept { return promise.sent; }
+            };
+            return waiter{*this};
+        }
+        void return_void() {}
+        void unhandled_exception() { std::terminate(); }
+    };
+
+    std::coroutine_handle<promise_type> handle;
+    explicit numbers(std::coroutine_handle<promise_type> h) : handle{h} {}
+    numbers(numbers&& that) noexcept : handle{std::exchange(that.handle, {})} {}
+    ~numbers() { if (handle) { handle.destroy(); } }
+
+    bool next(int send = 0) { handle.promise().sent = send; handle.resume(); return !handle.done(); }
+    int value() const { return handle.promise().value; }
+};
+
+squares: (count: int) -> numbers = {
+    (copy i := 1) while i <= count next i++ {
+        co_yield i * i;
+    }
+}
+
+sums: () -> numbers = {
+    total := 0;
+    while total < 30 {
+        sent := co_yield total + 1;
+        total += sent;
+    }
+}
+
+main: () = {
+    s := squares(4);
+    while s.next() {
+        std::cout << s.value() << " ";
+    }
+    std::cout << "\n";
+    t := sums();
+    while t.next(10) {
+        std::cout << t.value() << " ";
+    }
+    std::cout << "\n";
+}
