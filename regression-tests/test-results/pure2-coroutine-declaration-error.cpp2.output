@@ -1,0 +1,15 @@
+pure2-coroutine-declaration-error.cpp2...
+pure2-coroutine-declaration-error.cpp2(1,17): error: a coroutine must declare its return type, such as '-> task<int>'
+pure2-coroutine-declaration-error.cpp2(2,22): error: a coroutine must declare its return type, such as '-> task<int>'
+pure2-coroutine-declaration-error.cpp2(3,34): error: a coroutine cannot have named return values - co_return a value instead
+pure2-coroutine-declaration-error.cpp2(4,33): error: a coroutine needs a body in braces
+pure2-coroutine-declaration-error.cpp2(5,27): error: a coroutine cannot be constexpr (declared with '==')
+pure2-coroutine-declaration-error.cpp2(6,36): error: a coroutine cannot have a postcondition
+pure2-coroutine-declaration-error.cpp2(7,38): error: a coroutine's parameter cannot be 'inout' - the caller's object may be gone when it resumes; take it by 'copy' or 'move'
+pure2-coroutine-declaration-error.cpp2(8,41): error: a coroutine's parameter cannot be 'out' - the caller's object may be gone when it resumes; take it by 'copy' or 'move'
+pure2-coroutine-declaration-error.cpp2(9,42): error: a coroutine's parameter cannot be 'forward' - the caller's object may be gone when it resumes; take it by 'copy' or 'move'
+pure2-coroutine-declaration-error.cpp2(10,40): error: a coroutine's parameter cannot be 'in_ref' - the caller's object may be gone when it resumes; take it by 'copy' or 'move'
+pure2-coroutine-declaration-error.cpp2(17,31): error: a constructor, assignment or destructor cannot be a coroutine
+pure2-coroutine-declaration-error.cpp2(19,21): error: 'main' cannot be a coroutine
+pure2-coroutine-declaration-error.cpp2(13,26): error: a coroutine lambda cannot capture ('$') - what it captures lives in the lambda object, which may be gone while the coroutine is suspended; pass the values as parameters
+

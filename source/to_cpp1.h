@@ -1659,6 +1659,52 @@ class cppfront
     };
     current_functions_ current_functions;
 
+    //  The constructs being emitted that cppfront wraps in a lambda, each with
+    //  the function it is in. A co_await or co_yield there would make the
+    //  lambda the coroutine
+    std::vector<std::pair<char const*, function_type_node const*>> lambda_wrappers;
+
+    auto wrapper_guard(char const* what)
+    {
+        if (what) {
+            lambda_wrappers.emplace_back(what, current_functions.back().func);
+        }
+        return finally([this, pushed = what != nullptr]{
+            if (pushed) {
+                lambda_wrappers.pop_back();
+            }
+        });
+    }
+
+    auto check_may_suspend(token const& keyword)
+        -> void
+    {
+        if (
+            !lambda_wrappers.empty()
+            && lambda_wrappers.back().second == current_functions.back().func
+            )
+        {
+            errors.emplace_back(
+                keyword.position(),
+                "'" + keyword.to_string() + "' cannot be used inside "
+                    + lambda_wrappers.back().first
+                    + ", which cppfront emits as a lambda - use a local first"
+            );
+        }
+    }
+
+    //  Whether a parameter belongs to a function that is a coroutine
+    auto is_coroutine_parameter(parameter_declaration_node const& n)
+        -> bool
+    {
+        auto const function = n.declaration->get_parent();
+        return
+            function
+            && function->is_function()
+            && std::get<declaration_node::a_function>(function->type)->coroutine_keyword
+            ;
+    }
+
     //  For lowering
     //
     positional_printer printer;
@@ -2892,6 +2938,7 @@ public:
             printer.emit_to_string();
             printer.print_cpp2("[&] () -> " + result_type + " ", n.position());
         }
+        auto const wrapped = wrapper_guard(is_expression ? "an inspect expression" : nullptr);
         printer.print_cpp2("{ " + constexpr_qualifier + "auto&& _expr = ", n.position());
 
         assert(n.expression);
@@ -3123,7 +3170,10 @@ public:
                 //  Gotta say, this feels kind of nifty... short-circuit eval
                 //  and smuggling work into a condition via a lambda, O my...
                 printer.print_cpp2("[&]{ ", n.position());
-                emit(*n.next_expression);
+                {
+                    auto const wrapped = wrapper_guard("a 'do' loop's 'next' clause");
+                    emit(*n.next_expression);
+                }
                 printer.print_cpp2(" ; return true; }() && ", n.position());
             }
             emit(*n.condition);
@@ -3294,13 +3344,20 @@ public:
         -> void
     {   STACKINSTR
         assert (!current_functions.empty());
+        assert(n.identifier);
+        auto const is_co_return = *n.identifier == "co_return";
+        if (!is_co_return && current_functions.back().func->coroutine_keyword) {
+            errors.emplace_back(
+                n.position(),
+                "a coroutine returns with 'co_return', not 'return'"
+            );
+            return;
+        }
         if (current_functions.back().func->has_postconditions()) {
             printer.print_cpp2( "cpp2_finally_presuccess.run(); ", n.position() );
         }
 
-        assert(n.identifier);
-        assert(*n.identifier == "return");
-        printer.print_cpp2("return ", n.position());
+        printer.print_cpp2(is_co_return ? "co_return " : "return ", n.position());
 
         in_single_unqualified_id_return.push_back(
             n.expression
@@ -3352,7 +3409,8 @@ public:
         }
 
         else if (
-            !function_returns.empty()
+            !is_co_return
+            && !function_returns.empty()
             && function_returns.back().param_list == &single_anon
             )
         {
@@ -4566,7 +4624,11 @@ public:
         auto suffix = std::string{};
         for (auto const& x : n.ops) {
             assert(x);
-            if (x->type() == lexeme::Not) {
+            if (*x == "co_await") {
+                check_may_suspend(*x);
+                printer.print_cpp2("co_await ", x->position());
+            }
+            else if (x->type() == lexeme::Not) {
                 printer.print_cpp2("!(", n.position());
                 printer.add_pad_in_this_line(-3);
                 suffix += ")";
@@ -5049,6 +5111,10 @@ public:
         -> void
     {   STACKINSTR
         assert(n.expr);
+        if (n.yield_token) {
+            check_may_suspend(*n.yield_token);
+            printer.print_cpp2("co_yield ", n.yield_token->position());
+        }
         push_need_expression_list_parens(true);
         emit(*n.expr);
         pop_need_expression_list_parens();
@@ -5600,6 +5666,12 @@ public:
                 )
             ;
 
+        //  A coroutine outlives the call that starts it, so its 'in' and 'move'
+        //  parameters are its own, not references to the caller's objects
+        auto const by_value = is_coroutine_parameter(n);
+        auto const own_in   = by_value && n.pass == passing_style::in;
+        auto const own_move = by_value && n.pass == passing_style::move;
+
         //  First any prefix
 
         if (identifier == "_") {
@@ -5616,7 +5688,7 @@ public:
             )
         {
             switch (n.pass) {
-            break;case passing_style::in     : printer.print_cpp2( "cpp2::impl::in<",  n.position() );
+            break;case passing_style::in     : if (!own_in) { printer.print_cpp2( "cpp2::impl::in<",  n.position() ); }
             break;case passing_style::out    : printer.print_cpp2( "cpp2::impl::out<", n.position() );
             break;default: ;
             }
@@ -5650,8 +5722,8 @@ public:
             }
 
             switch (n.pass) {
-            break;case passing_style::in     : 
-                  case passing_style::in_ref : printer.print_cpp2( name+" const&", n.position() );
+            break;case passing_style::in     : printer.print_cpp2( name + (own_in ? " const" : " const&"), n.position() );
+            break;case passing_style::in_ref : printer.print_cpp2( name+" const&", n.position() );
             break;case passing_style::copy   : printer.print_cpp2( name,           n.position() );
             break;case passing_style::inout  : printer.print_cpp2( name+"&",       n.position() );
 
@@ -5663,7 +5735,7 @@ public:
                                                );
                                                identifier += "_";
 
-            break;case passing_style::move   : printer.print_cpp2( name+"&&",      n.position() );
+            break;case passing_style::move   : printer.print_cpp2( own_move ? name : name+"&&", n.position() );
             break;case passing_style::forward: printer.print_cpp2( name+"&&",      n.position() );
             break;default: ;
             }
@@ -5710,12 +5782,12 @@ public:
             )
         {
             switch (n.pass) {
-            break;case passing_style::in     : printer.print_cpp2( ">",       n.position() );
+            break;case passing_style::in     : printer.print_cpp2( own_in ? " const" : ">", n.position() );
             break;case passing_style::in_ref : printer.print_cpp2( " const&", n.position() );
             break;case passing_style::copy   : printer.print_cpp2( "",        n.position() );
             break;case passing_style::inout  : printer.print_cpp2( "&",       n.position() );
             break;case passing_style::out    : printer.print_cpp2( ">",       n.position() );
-            break;case passing_style::move   : printer.print_cpp2( "&&",      n.position() );
+            break;case passing_style::move   : printer.print_cpp2( own_move ? "" : "&&", n.position() );
             break;case passing_style::forward: printer.print_cpp2( "&&",      n.position() );
             break;default: ;
             }
@@ -5855,6 +5927,8 @@ public:
         if (n.group && n.group->to_string() == "unevaluated") {
             return;
         }
+
+        auto const wrapped = wrapper_guard("a contract condition");
 
         //  For a postcondition, we'll wrap it in a lambda and register it
         //

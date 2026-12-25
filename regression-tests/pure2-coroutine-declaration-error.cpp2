@@ -1,0 +1,19 @@
+no_type: () = { co_return; }
+deduced: () -> _ = { co_return 1; }
+named: () -> (r: int) = { r = 0; co_return; }
+expression: (t: task) -> task = co_await t;
+constant: () -> task == { co_return; }
+checked: () -> task post(true) = { co_return; }
+by_inout: (inout x: int) -> task = { co_return; }
+by_out: (out x: int) -> task = { x = 1; co_return; }
+by_forward: (forward x: int) -> task = { co_return; }
+by_in_ref: (in_ref x: int) -> task = { co_return; }
+capturing: () = {
+    x := 1;
+    f := :() -> task = { co_return x$; };
+    _ = f;
+}
+thing: type = {
+    operator=: (out this) = { co_return; }
+}
+main: () -> int = { co_return 0; }

@@ -1,0 +1,6 @@
+pure2-coroutine-body-error.cpp2...
+pure2-coroutine-body-error.cpp2(3,5): error: a coroutine returns with 'co_return', not 'return'
+pure2-coroutine-body-error.cpp2(7,16): error: 'co_await' cannot be used inside an inspect expression, which cppfront emits as a lambda - use a local first
+pure2-coroutine-body-error.cpp2(16,12): error: 'co_await' cannot be used inside a 'do' loop's 'next' clause, which cppfront emits as a lambda - use a local first
+pure2-coroutine-body-error.cpp2(20,12): error: 'co_await' cannot be used inside a contract condition, which cppfront emits as a lambda - use a local first
+

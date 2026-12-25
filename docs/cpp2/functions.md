@@ -440,6 +440,36 @@ main: () = {
 ```
 
 
+## <a id="coroutines"></a> Coroutines: `#!cpp co_await`, `#!cpp co_yield`, `#!cpp co_return`
+
+A function whose body uses `#!cpp co_await`, `#!cpp co_yield`, or `#!cpp co_return` is a coroutine, as in C++. Its return type says what kind: a task, a generator, and so on, from a library or written yourself.
+
+``` cpp title="A coroutine that awaits another"
+add: (a: int) -> task<int> = {
+    b := co_await one();
+    co_return a + b;
+}
+```
+
+`#!cpp co_await` is a prefix operator: `#!cpp co_await x.f()` awaits what `x.f()` returns. `#!cpp co_yield` takes the whole expression after it, so `#!cpp co_yield a + b` yields the sum, and what it evaluates to can be kept: `#!cpp sent := co_yield total;`.
+
+A coroutine can still be running after the call that started it has returned, so Cpp2 makes sure it doesn't hold references to what the caller has let go:
+
+- `in` and `move` parameters are passed by value. A coroutine's parameters are its own copies (or what was moved into them).
+- `inout`, `out`, `in_ref` and `forward` parameters are not allowed.
+- A coroutine function expression (lambda) cannot capture with `$`: what it captures lives in the lambda object, which may be gone while the coroutine is suspended. Pass the values as parameters.
+- `this` is allowed. The object must outlive the coroutine, for example by owning the tasks that run its members and ending them before it is destroyed.
+
+A coroutine also:
+
+- must declare its return type, with no deduced or named return values;
+- returns with `#!cpp co_return`, and needs a body in braces;
+- cannot be `main`, a constructor, an assignment operator or a destructor, or declared with `==`;
+- cannot have a postcondition. A precondition is allowed, and is checked when the body starts, which for a coroutine that starts suspended is when it is first resumed.
+
+`#!cpp co_await` and `#!cpp co_yield` cannot be used inside an `inspect` expression, a `do` loop's `next` clause, or a contract condition, because those are emitted as lambdas. Await into a local first.
+
+
 ## <a id="definite-last-use"></a> Move/forward from definite last use
 
 In a function body, a **definite last use** of a local name is a single use of that name in a statement that is not in a loop, where no control flow path after that statement mentions the name again.

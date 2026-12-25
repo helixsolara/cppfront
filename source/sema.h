@@ -2182,6 +2182,70 @@ public:
     }
 
 
+    //  What a coroutine can't be: C++'s own rules, said in Cpp2's words, and
+    //  those that keep its parameters and captures alive while it is suspended
+    std::set<function_type_node const*> refused_coroutines;
+
+    auto check_coroutine(function_type_node const& n)
+        -> bool
+    {
+        auto const& decl = *n.my_decl;
+        auto refuse = [&](std::string const& why) {
+            //  A function is checked as it is declared and again as it is defined
+            if (refused_coroutines.insert(&n).second) {
+                errors.emplace_back(n.coroutine_keyword->position(), why);
+            }
+            return false;
+        };
+
+        if (n.is_constructor() || decl.has_name("operator=")) {
+            return refuse("a constructor, assignment or destructor cannot be a coroutine");
+        }
+        if (!decl.get_parent() && decl.has_name("main")) {
+            return refuse("'main' cannot be a coroutine");
+        }
+        if (decl.is_constexpr) {
+            return refuse("a coroutine cannot be constexpr (declared with '==')");
+        }
+        if (n.returns.index() == function_type_node::list) {
+            return refuse("a coroutine cannot have named return values - co_return a value instead");
+        }
+        if (n.has_deduced_return_type()) {
+            return refuse("a coroutine must declare its return type, such as '-> task<int>'");
+        }
+        if (n.has_postconditions()) {
+            return refuse("a coroutine cannot have a postcondition");
+        }
+        if (decl.initializer && !decl.initializer->is_compound()) {
+            return refuse("a coroutine needs a body in braces");
+        }
+        if (!decl.identifier && !decl.captures.members.empty()) {
+            return refuse("a coroutine lambda cannot capture ('$') - what it captures lives in the lambda object, which may be gone while the coroutine is suspended; pass the values as parameters");
+        }
+
+        for (auto const& parameter : n.parameters->parameters) {
+            auto const pass = parameter->direction();
+            if (
+                !parameter->has_name("this")
+                && (
+                    pass == passing_style::inout
+                    || pass == passing_style::out
+                    || pass == passing_style::forward
+                    || pass == passing_style::in_ref
+                    )
+                )
+            {
+                return refuse(
+                    "a coroutine's parameter cannot be '" + std::string{to_string_view(pass)}
+                    + "' - the caller's object may be gone when it resumes; take it by 'copy' or 'move'"
+                );
+            }
+        }
+
+        return true;
+    }
+
+
     auto check(function_type_node const& n)
         -> bool
     {
@@ -2210,6 +2274,10 @@ public:
                 );
                 return false;
             }
+        }
+
+        if (n.coroutine_keyword && !check_coroutine(n)) {
+            return false;
         }
 
         //  If the first parameter is 'out this', it must be a constructor.
