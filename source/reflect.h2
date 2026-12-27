@@ -402,6 +402,16 @@ function_declaration: @copy_constructible type =
         return ret;
     }
 
+    get_contracts: (this)
+        -> std::vector<contract>
+    = {
+        ret: std::vector<contract> = ();
+        for n*.get_function_contracts() do (c) {
+            _ = ret.emplace_back( c, this );
+        }
+        return ret;
+    }
+
     get_returns: (this)
         -> std::vector<parameter_declaration>
     = {
@@ -1155,7 +1165,9 @@ primary_expression: @copy_constructible type =
     is_expression_list: (this) -> bool = n*.is_expression_list();
     is_literal        : (this) -> bool = n*.is_literal        ();
     is_declaration    : (this) -> bool = n*.is_declaration    ();
+    is_inspect_expression: (this) -> bool = n*.is_inspect_expression();
 
+    as_inspect_expression: (this) -> inspect_expression = (n*.get_inspect_expression(), this);
     as_identifier     : (this) -> std::string     = n*.get_identifier()*.to_string();
     as_expression_list: (this) -> expression_list = (this.n*.get_expression_list(), this);
     as_literal        : (this) -> std::string     = n*.get_literal()*.to_string();
@@ -1357,9 +1369,9 @@ statement: @polymorphic_base @copy_constructible type =
     as_return_statement     : (this) -> return_statement      = return_statement     (n*.get_if<return_statement_node>(), this);
     as_iteration_statement  : (this) -> iteration_statement   = iteration_statement  (n*.get_if<iteration_statement_node>(), this);
     //as_using_statement      : (this) -> using_statement       = using_statement      (n*.get_if<using_statement_node>(), this);
-    //as_contract             : (this) -> contract              = contract             (n*.get_if<contract_node>(), this);
-    //as_inspect_expression   : (this) -> inspect_expression    = inspect_expression   (n*.get_if<inspect_expression_node>(), this);
-    //as_jump_statement       : (this) -> jump_statement        = jump_statement       (n*.get_if<jump_statement_node>(), this);
+    as_contract             : (this) -> contract              = contract             (n*.get_if<contract_node>(), this);
+    as_inspect_expression   : (this) -> inspect_expression    = inspect_expression   (n*.get_if<inspect_expression_node>(), this);
+    as_jump_statement       : (this) -> jump_statement        = jump_statement       (n*.get_if<jump_statement_node>(), this);
 
     to_string: (this) -> std::string = n*.to_string();
 }
@@ -1503,6 +1515,136 @@ iteration_statement: @copy_constructible type =
     get_for_range         : (this) -> expression            = (n*.get_for_range(),          this);
     get_for_parameter     : (this) -> parameter_declaration = (n*.get_for_parameter(),      this);
     get_for_body          : (this) -> statement             = (n*.get_for_body(),           this);
+}
+
+
+//-----------------------------------------------------------------------
+//  Contracts - a function's pre and post, and assert statements
+//
+contract: @copy_constructible type =
+{
+    this: reflection_base<contract_node> = ();
+
+    operator=: (
+        out this,
+        n_: *contract_node,
+        s : compiler_services
+    )
+    = {
+        reflection_base<contract_node> = (n_, s);
+    }
+
+    get_kind        : (this) -> std::string = n*.kind*.to_string();
+    is_precondition : (this) -> bool        = get_kind() == "pre";
+    is_postcondition: (this) -> bool        = get_kind() == "post";
+    is_assertion    : (this) -> bool        = get_kind() == "assert";
+
+    //  Empty when the contract names no group
+    get_group: (this) -> std::string = {
+        if n*.group as bool { return n*.group*.to_string(); }
+        return "";
+    }
+
+    get_flags: (this)
+        -> std::vector<std::string>
+    = {
+        ret: std::vector<std::string> = ();
+        for n*.flags do (flag) {
+            _ = ret.emplace_back( flag*.to_string() );
+        }
+        return ret;
+    }
+
+    get_condition: (this) -> logical_or_expression = (n*.condition.get(), this);
+
+    has_message: (this) -> bool       = n*.message as bool;
+    get_message: (this) -> expression = (n*.message.get(), this);
+}
+
+
+//-----------------------------------------------------------------------
+//  Jump statements - break, continue
+//
+jump_statement: @copy_constructible type =
+{
+    this: reflection_base<jump_statement_node> = ();
+
+    operator=: (
+        out this,
+        n_: *jump_statement_node,
+        s : compiler_services
+    )
+    = {
+        reflection_base<jump_statement_node> = (n_, s);
+    }
+
+    is_break   : (this) -> bool = n*.keyword*.to_string() == "break";
+    is_continue: (this) -> bool = n*.keyword*.to_string() == "continue";
+
+    has_label: (this) -> bool        = n*.label != nullptr;
+    get_label: (this) -> std::string = n*.label*.to_string();
+}
+
+
+//-----------------------------------------------------------------------
+//  Inspect expressions and their alternatives
+//
+inspect_alternative: @copy_constructible type =
+{
+    this: reflection_base<alternative_node> = ();
+
+    operator=: (
+        out this,
+        n_: *alternative_node,
+        s : compiler_services
+    )
+    = {
+        reflection_base<alternative_node> = (n_, s);
+    }
+
+    has_name: (this) -> bool        = n*.name as bool;
+    get_name: (this) -> std::string = n*.name*.to_string();
+
+    //  "is" or "as"
+    get_keyword: (this) -> std::string = n*.is_as_keyword*.to_string();
+
+    //  An alternative tests either a type or a value
+    has_type_id: (this) -> bool               = n*.type_id as bool;
+    get_type_id: (this) -> type_id            = (n*.type_id.get(), this);
+    has_value  : (this) -> bool               = n*.value as bool;
+    get_value  : (this) -> postfix_expression = (n*.value.get(), this);
+
+    get_statement: (this) -> statement = (n*.statement.get(), this);
+}
+
+
+inspect_expression: @copy_constructible type =
+{
+    this: reflection_base<inspect_expression_node> = ();
+
+    operator=: (
+        out this,
+        n_: *inspect_expression_node,
+        s : compiler_services
+    )
+    = {
+        reflection_base<inspect_expression_node> = (n_, s);
+    }
+
+    is_constexpr   : (this) -> bool       = n*.is_constexpr;
+    get_expression : (this) -> expression = (n*.expression.get(), this);
+    has_result_type: (this) -> bool       = n*.result_type as bool;
+    get_result_type: (this) -> type_id    = (n*.result_type.get(), this);
+
+    get_alternatives: (this)
+        -> std::vector<inspect_alternative>
+    = {
+        ret: std::vector<inspect_alternative> = ();
+        for n*.alternatives do (alt) {
+            _ = ret.emplace_back( alt.get(), this );
+        }
+        return ret;
+    }
 }
 
 
@@ -2794,6 +2936,10 @@ simple_traverser: type = {
             pre_traverse(param);
         }
 
+        for f.get_contracts() do (c) {
+            pre_traverse(c);
+        }
+
         if !f.has_compound_body() {
             pre_traverse(f.get_body());
         }
@@ -2867,11 +3013,68 @@ simple_traverser: type = {
             pre_traverse(stmt.as_iteration_statement());
         }
 
+        if stmt.is_contract() {
+            pre_traverse(stmt.as_contract());
+        }
+
+        if stmt.is_inspect_expression() {
+            pre_traverse(stmt.as_inspect_expression());
+        }
+
+        if stmt.is_jump_statement() {
+            pre_traverse(stmt.as_jump_statement());
+        }
+
         // TODO:
         //  using
-        //  contract
-        //  inspect
-        //  jump
+    }
+
+
+    pre_traverse: (virtual inout this, c: meta::contract) = {
+        traverse(c);
+    }
+
+    traverse: (virtual inout this, c: meta::contract) =
+    {
+        pre_traverse(c.get_condition());
+        if c.has_message() {
+            pre_traverse(c.get_message());
+        }
+    }
+
+
+    pre_traverse: (virtual inout this, j: meta::jump_statement) = {
+        traverse(j);
+    }
+
+    //  A jump has nothing inside it
+    traverse: (virtual inout this, _: meta::jump_statement) = { }
+
+
+    pre_traverse: (virtual inout this, i: meta::inspect_expression) = {
+        traverse(i);
+    }
+
+    traverse: (virtual inout this, i: meta::inspect_expression) =
+    {
+        //  Types aren't traversed, here or elsewhere
+        pre_traverse(i.get_expression());
+        for i.get_alternatives() do (alt) {
+            pre_traverse(alt);
+        }
+    }
+
+
+    pre_traverse: (virtual inout this, a: meta::inspect_alternative) = {
+        traverse(a);
+    }
+
+    traverse: (virtual inout this, a: meta::inspect_alternative) =
+    {
+        if a.has_value() {
+            pre_traverse(a.get_value());
+        }
+        pre_traverse(a.get_statement());
     }
 
 
@@ -3436,6 +3639,9 @@ simple_traverser: type = {
         else if primary.is_declaration() {
             // TODO: traverse(primary.as_declaration());
         }
+        else if primary.is_inspect_expression() {
+            pre_traverse(primary.as_inspect_expression());
+        }
         else {
             // Regular primary
         }
@@ -3509,6 +3715,14 @@ sample_traverser: (f: meta::function_declaration, indent: i32 = 0) =
         sample_print("Returns:", indent+2);
         for returns do (param) {
             sample_traverser(param, indent+3);
+        }
+    }
+
+    contracts := f.get_contracts();
+    if !contracts.empty() {
+        sample_print("Contracts:", indent+2);
+        for contracts do (c) {
+            sample_traverser(c, indent+3);
         }
     }
 
@@ -3619,11 +3833,75 @@ sample_traverser: (stmt: meta::statement, indent: i32) =
         sample_traverser(stmt.as_iteration_statement(), indent+1);
     }
 
+    if stmt.is_contract() {
+        sample_traverser(stmt.as_contract(), indent+1);
+    }
+
+    if stmt.is_jump_statement() {
+        sample_traverser(stmt.as_jump_statement(), indent+1);
+    }
+
     // TODO:
     //  using
-    //  contract
-    //  inspect
-    //  jump
+}
+
+
+sample_traverser: (c: meta::contract, indent: i32) =
+{
+    sample_print("(c.get_kind())$ contract", indent);
+    if c.get_group() != "" {
+        sample_print("group: (c.get_group())$", indent+1);
+    }
+    for c.get_flags() do (flag) {
+        sample_print("flag: (flag)$", indent+1);
+    }
+    sample_print("condition:", indent+1);
+    sample_traverser(c.get_condition(), indent+2);
+    if c.has_message() {
+        sample_print("message:", indent+1);
+        sample_traverser(c.get_message(), indent+2);
+    }
+}
+
+
+sample_traverser: (j: meta::jump_statement, indent: i32) =
+{
+    if j.is_break() {
+        sample_print("break statement", indent);
+    }
+    else {
+        assert(j.is_continue());
+        sample_print("continue statement", indent);
+    }
+    if j.has_label() {
+        sample_print("label: (j.get_label())$", indent+1);
+    }
+}
+
+
+sample_traverser: (i: meta::inspect_expression, indent: i32) =
+{
+    sample_print("inspect expression", indent);
+    sample_print("value:", indent+1);
+    sample_traverser(i.get_expression(), indent+2);
+    if i.has_result_type() {
+        sample_print("result type: (i.get_result_type().to_string())$", indent+1);
+    }
+    for i.get_alternatives() do (alt) {
+        sample_print("alternative:", indent+1);
+        if alt.has_name() {
+            sample_print("name: (alt.get_name())$", indent+2);
+        }
+        if alt.has_type_id() {
+            sample_print("(alt.get_keyword())$ type (alt.get_type_id().to_string())$", indent+2);
+        }
+        if alt.has_value() {
+            sample_print("(alt.get_keyword())$ value:", indent+2);
+            sample_traverser(alt.get_value(), indent+3);
+        }
+        sample_print("result:", indent+2);
+        sample_traverser(alt.get_statement(), indent+3);
+    }
 }
 
 
@@ -4215,6 +4493,9 @@ sample_traverser: (primary: meta::primary_expression, indent: i32) =
     }
     else if primary.is_declaration() {
         sample_traverser(primary.as_declaration(), indent+1);
+    }
+    else if primary.is_inspect_expression() {
+        sample_traverser(primary.as_inspect_expression(), indent+1);
     }
     else {
         sample_print(primary.to_string(), indent+1);
@@ -5701,6 +5982,10 @@ autodiff_stmt_handler: type = {
         last_params = stmt.get_parameters();
         base::traverse(stmt);
     }
+
+
+    //  A contract adds nothing to the derivative
+    traverse: (override inout this, _: meta::contract) = { }
 
 
     traverse: (override inout this, stmt: meta::compound_statement) = {

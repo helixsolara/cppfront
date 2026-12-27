@@ -147,6 +147,19 @@ struct primary_expression_node
 
     //  API
     //
+    auto is_inspect_expression() const
+        -> bool
+    {
+        return expr.index() == inspect;
+    }
+
+    auto get_inspect_expression() const
+        -> inspect_expression_node*
+    {
+        assert(is_inspect_expression());
+        return std::get<inspect>(expr).get();
+    }
+
     auto is_fold_expression() const
         -> bool;
 
@@ -4581,6 +4594,20 @@ public:
         auto ret = std::vector<parameter_declaration_node*>{};
         for (auto& param : std::get<a_function>(type)->parameters->parameters) {
             ret.push_back( param.get() );
+        }
+        return ret;
+    }
+
+    auto get_function_contracts()
+        -> std::vector<contract_node*>
+    {
+        if (!is_function()) {
+            return {};
+        }
+
+        auto ret = std::vector<contract_node*>{};
+        for (auto& c : std::get<a_function>(type)->contracts) {
+            ret.push_back( c.get() );
         }
         return ret;
     }
