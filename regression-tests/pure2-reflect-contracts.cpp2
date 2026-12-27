@@ -1,0 +1,42 @@
+checks: @sample_traverser type =
+{
+    clamp_index: (i: int, size: int) -> (r: int = 0)
+        pre (size > 0, "size must be positive")
+        pre<bounds_safety>(i >= 0)
+        post (r < size)
+    = {
+        assert (i < 100);
+        r = i;
+        if r >= size {
+            r = size - 1;
+        }
+    }
+
+    count: (limit: int) -> int = {
+        total := 0;
+        i := 0;
+        outer: while i < limit next i += 1 {
+            if i == 2 {
+                continue;
+            }
+            if i == 5 {
+                break outer;
+            }
+            total += i;
+        }
+        return total;
+    }
+
+    name_of: (i: int) -> std::string = {
+        return inspect i -> std::string {
+            is 0 = "zero";
+            is _ = "many";
+        };
+    }
+}
+
+main: () =
+{
+    c: checks = ();
+    std::cout << "(c.clamp_index(7, 3))$ (c.count(10))$ (c.name_of(0))$\n";
+}

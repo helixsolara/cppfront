@@ -1,0 +1,183 @@
+pure2-reflect-contracts.cpp2...Type: checks
+  Declaration: clamp_index
+      Function: clamp_index
+        Parameters:
+          parameter:
+            passing style: in
+            declaration:
+              Object: name i, type int
+          parameter:
+            passing style: in
+            declaration:
+              Object: name size, type int
+        Returns:
+          parameter:
+            passing style: out
+            declaration:
+              Object: name r, type int
+                Initializer:
+                    0
+        Contracts:
+          pre contract
+            condition:
+              relational
+                term:
+                    size
+                op: >
+                term:
+                    0
+            message:
+                "size must be positive"
+          pre contract
+            group: bounds_safety
+            condition:
+              relational
+                term:
+                    i
+                op: >=
+                term:
+                    0
+          post contract
+            condition:
+              relational
+                term:
+                    r
+                op: <
+                term:
+                    size
+        Body:
+          compound statement
+              assert contract
+                condition:
+                  relational
+                    term:
+                        i
+                    op: <
+                    term:
+                        100
+            assignment
+              term:
+                  r
+              op: =
+              term:
+                  i
+            if statement
+              condition:
+                relational
+                  term:
+                      r
+                  op: >=
+                  term:
+                      size
+              true branch:
+                compound statement
+                  assignment
+                    term:
+                        r
+                    op: =
+                    term:
+                      additive
+                        term:
+                            size
+                        op: -
+                        term:
+                            1
+              false branch:
+                compound statement (empty)
+              return statement
+  Declaration: count
+      Function: count
+        Parameters:
+          parameter:
+            passing style: in
+            declaration:
+              Object: name limit, type int
+        Body:
+          compound statement
+              Declaration: total
+                Object: name total, type _
+                  Initializer:
+                      0
+              Declaration: i
+                Object: name i, type _
+                  Initializer:
+                      0
+              while loop:
+                condition:
+                  relational
+                    term:
+                        i
+                    op: <
+                    term:
+                        limit
+                body:
+                  compound statement
+                    if statement
+                      condition:
+                        equality
+                          term:
+                              i
+                          op: ==
+                          term:
+                              2
+                      true branch:
+                        compound statement
+                            continue statement
+                      false branch:
+                        compound statement (empty)
+                    if statement
+                      condition:
+                        equality
+                          term:
+                              i
+                          op: ==
+                          term:
+                              5
+                      true branch:
+                        compound statement
+                            break statement
+                              label: outer
+                      false branch:
+                        compound statement (empty)
+                    assignment
+                      term:
+                          total
+                      op: +=
+                      term:
+                          i
+                next expression:
+                  assignment
+                    term:
+                        i
+                    op: +=
+                    term:
+                        1
+              return statement
+                expression
+                    total
+  Declaration: name_of
+      Function: name_of
+        Parameters:
+          parameter:
+            passing style: in
+            declaration:
+              Object: name i, type int
+        Body:
+          compound statement
+              return statement
+                expression
+                    inspect expression
+                      value:
+                          i
+                      result type: std::string
+                      alternative:
+                        is value:
+                            0
+                        result:
+                            "zero"
+                      alternative:
+                        is type _
+                        result:
+                            "many"
+ ok (all Cpp2, passes safety checks)
+
