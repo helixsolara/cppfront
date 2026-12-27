@@ -44,9 +44,9 @@ auto print_subrange(auto const& rng, cpp2::impl::in<int> start, cpp2::impl::in<i
     auto count {0}; 
     for ( 
 
-          auto const& i : rng )  { do 
+          auto const& i : rng )  { bool cpp2_broke_1 = true; do 
         if (cpp2::impl::cmp_less_eq(start,count) && cpp2::impl::cmp_less_eq(count,end)) {
             std::cout << i << "\n";
-        } while (false); ++count; }
+        } while ((cpp2_broke_1 = false, false)); if (cpp2_broke_1) { break; } ++count; }
 }
 
