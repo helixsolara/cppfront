@@ -1,0 +1,53 @@
+//  A 'for' loop's 'next' clause runs after each iteration, including one
+//  that 'continue's, and not after one that 'break's
+
+main: () = {
+    items: std::array = (1, 2, 3, 4);
+
+    std::cout << "continue:";
+    n := 0;
+    for items next n++ do (item) {
+        if item == 2 {
+            continue;
+        }
+        std::cout << " (item)$";
+    }
+    std::cout << ", next ran (n)$\n";
+
+    std::cout << "break:";
+    n = 0;
+    for items next n++ do (item) {
+        if item == 3 {
+            break;
+        }
+        std::cout << " (item)$";
+    }
+    std::cout << ", next ran (n)$\n";
+
+    std::cout << "continue outer:";
+    n = 0;
+    outer: for items next n++ do (item) {
+        for items do (inner) {
+            if inner == 2 {
+                continue outer;
+            }
+            std::cout << " (item)$(inner)$";
+        }
+    }
+    std::cout << ", next ran (n)$\n";
+
+    std::cout << "break outer:";
+    n = 0;
+    stop: for items next n++ do (item) {
+        for items do (inner) {
+            if item == 3 {
+                break stop;
+            }
+            if inner == 2 {
+                break;
+            }
+            std::cout << " (item)$(inner)$";
+        }
+    }
+    std::cout << ", next ran (n)$\n";
+}
