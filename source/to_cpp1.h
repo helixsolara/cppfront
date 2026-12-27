@@ -3264,8 +3264,12 @@ public:
                 emit(*n.range);
             }
 
+            //  With a next-expression the labels go inside the wrapper below,
+            //  so that a 'continue' to them still reaches the next-expression
+            auto const labels_around_body = !labelname.empty() && !n.next_expression;
+
             printer.print_cpp2(" ) ", n.position());
-            if (!labelname.empty()) {
+            if (labels_around_body) {
                 printer.print_extra("{");
             }
 
@@ -3275,18 +3279,28 @@ public:
                 emit_checks();
             }
 
-            //  If there's a next-expression, smuggle it in via a nested do/while(false) loop
-            //  (nested "continue" will work, but "break" won't until we do extra work to implement
-            //  that using a flag and implementing "break" as "_for_break = true; continue;")
+            //  If there's a next-expression, wrap the body in a do/while loop that
+            //  runs once. A 'continue' goes to its condition, which clears the flag
+            //  before ending the loop; a 'break' leaves it without evaluating the
+            //  condition, so a flag still set means break out of the range-for
+            //  Named by depth, so that nested loops don't hide each other's flag
+            auto const broke = "cpp2_broke_" + std::to_string(iteration_statements.size());
             if (n.next_expression) {
-                printer.print_cpp2(" { do ", n.position());
+                printer.print_cpp2(" { bool " + broke + " = true; do ", n.position());
+                if (!labelname.empty()) {
+                    printer.print_extra("{");
+                }
             }
 
             assert(n.body);
             emit(*n.body);
 
             if (n.next_expression) {
-                printer.print_cpp2(" while (false); ", n.position());
+                if (!labelname.empty()) {
+                    printer.print_extra(" CPP2_CONTINUE_BREAK("+labelname+") }");
+                }
+                printer.print_cpp2(" while ((" + broke + " = false, false)); ", n.position());
+                printer.print_cpp2("if (" + broke + ") { break; } ", n.position());
                 emit(*n.next_expression);
                 printer.print_cpp2("; }", n.position());
             }
@@ -3296,7 +3310,7 @@ public:
             }
 
             printer.print_cpp2("", n.position());
-            if (!labelname.empty()) {
+            if (labels_around_body) {
                 printer.print_extra(" CPP2_CONTINUE_BREAK("+labelname+") }");
             }
         }

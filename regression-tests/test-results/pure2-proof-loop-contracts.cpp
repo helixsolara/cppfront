@@ -57,12 +57,12 @@ auto main() -> int;
     auto m {0}; 
     for ( 
 
-    auto const& v : cpp2::move(values) )  { if (cpp2::cpp2_default.is_active() && !(cpp2::impl::cmp_less(m,3)) ) { cpp2::cpp2_default.report_violation(CPP2_CONTRACT_MSG("m stays in range")); } { do {
+    auto const& v : cpp2::move(values) )  { if (cpp2::cpp2_default.is_active() && !(cpp2::impl::cmp_less(m,3)) ) { cpp2::cpp2_default.report_violation(CPP2_CONTRACT_MSG("m stays in range")); } { bool cpp2_broke_1 = true; do {
         if (v == 2) {
             continue;
         }
         total += v;
-    } while (false); m += 1; } }
+    } while ((cpp2_broke_1 = false, false)); if (cpp2_broke_1) { break; } m += 1; } }
 
     return cpp2::move(total) + cpp2::move(j) + cpp2::move(k) + cpp2::move(m); 
 }
