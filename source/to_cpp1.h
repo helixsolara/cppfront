@@ -2587,6 +2587,24 @@ public:
 
         auto decl = sema.get_declaration_of(*n.identifier, false, true);
 
+        //  Code that is erased is never emitted, so a ghost name that reaches
+        //  here is used at run time
+        if (
+            auto found = sema.get_declaration_of(*n.identifier, true);
+            !is_qualified
+            && !is_class_member_access
+            && found
+            && found->declaration
+            && found->declaration->is_ghost
+            && found->declaration->name() != n.identifier
+            )
+        {
+            errors.emplace_back(
+                n.position(),
+                "'" + n.identifier->to_string() + "' is ghost, so run-time code cannot use it"
+            );
+        }
+
         bool add_forward =
             last_use
             && last_use->is_forward
@@ -2888,6 +2906,9 @@ public:
 
         for (auto const& x : n.statements) {
             assert(x);
+            if (x->is_type_invariant()) {
+                continue;
+            }
             emit(*x);
         }
 
@@ -3115,6 +3136,31 @@ public:
             labelname = n.label->to_string();
         }
 
+        //  The invariants that are also checked as the program runs; 'proof'
+        //  invariants and 'decreases' measures are for a verifier
+        auto checked = std::vector<contract_node*>{};
+        for (auto const& c : n.contracts) {
+            if (*c->kind == "invariant" && !c->is_proof()) {
+                checked.push_back(c.get());
+            }
+        }
+
+        auto emit_checks = [&]{
+            for (auto* c : checked) {
+                emit(*c);
+            }
+        };
+
+        //  Ahead of a condition, the checks ride in a lambda
+        auto emit_checks_before_condition = [&]{
+            if (checked.empty()) {
+                return;
+            }
+            printer.print_cpp2("[&]{ ", n.position());
+            emit_checks();
+            printer.print_cpp2(" return true; }() && ", n.position());
+        };
+
         //  Handle while
         //
         if (*n.identifier == "while") {
@@ -3128,10 +3174,12 @@ public:
             //  We emit Cpp2 while loops as Cpp2 for loops if there's a "next" clause
             if (!n.next_expression) {
                 printer.print_cpp2("while( ", n.position());
+                emit_checks_before_condition();
                 emit(*n.condition);
             }
             else {
                 printer.print_cpp2("for( ; ", n.position());
+                emit_checks_before_condition();
                 emit(*n.condition);
                 printer.print_cpp2("; ", n.position());
                 printer.add_pad_in_this_line(-10);
@@ -3176,6 +3224,7 @@ public:
                 }
                 printer.print_cpp2(" ; return true; }() && ", n.position());
             }
+            emit_checks_before_condition();
             emit(*n.condition);
             printer.print_cpp2(");", n.position());
         }
@@ -3220,6 +3269,12 @@ public:
                 printer.print_extra("{");
             }
 
+            //  A range-for has no condition, so its checks start each iteration
+            if (!checked.empty()) {
+                printer.print_cpp2(" { ", n.position());
+                emit_checks();
+            }
+
             //  If there's a next-expression, smuggle it in via a nested do/while(false) loop
             //  (nested "continue" will work, but "break" won't until we do extra work to implement
             //  that using a flag and implementing "break" as "_for_break = true; continue;")
@@ -3234,6 +3289,10 @@ public:
                 printer.print_cpp2(" while (false); ", n.position());
                 emit(*n.next_expression);
                 printer.print_cpp2("; }", n.position());
+            }
+
+            if (!checked.empty()) {
+                printer.print_cpp2(" }", n.position());
             }
 
             printer.print_cpp2("", n.position());
@@ -3339,6 +3398,42 @@ public:
 
 
     //-----------------------------------------------------------------------
+    //  The invariants a member checks as it returns: those of its type, if it
+    //  can change the object, less the ones only a verifier reads
+    //
+    auto type_invariants_of(declaration_node const* n)
+        -> std::vector<contract_node*>
+    {
+        auto ret = std::vector<contract_node*>{};
+        if (
+            !n
+            || !n->is_function_with_this()
+            || !n->parent_is_type()
+            )
+        {
+            return ret;
+        }
+
+        auto const& func = std::get<declaration_node::a_function>(n->type);
+        auto const  pass = (*func->parameters)[0]->pass;
+        if (
+            pass != passing_style::inout
+            && pass != passing_style::out
+            )
+        {
+            return ret;
+        }
+
+        for (auto* c : n->parent_declaration->get_type_invariants()) {
+            if (!c->is_proof()) {
+                ret.push_back(c);
+            }
+        }
+        return ret;
+    }
+
+
+    //-----------------------------------------------------------------------
     //
     auto emit(return_statement_node const& n)
         -> void
@@ -3353,7 +3448,11 @@ public:
             );
             return;
         }
-        if (current_functions.back().func->has_postconditions()) {
+        if (
+            current_functions.back().func->has_postconditions()
+            || !type_invariants_of(current_functions.back().decl).empty()
+            )
+        {
             printer.print_cpp2( "cpp2_finally_presuccess.run(); ", n.position() );
         }
 
@@ -5894,11 +5993,24 @@ public:
     auto emit(
         // note: parameter is deliberately not const because we will fill
         //       in the capture .str information
-        contract_node& n
+        contract_node& n,
+        bool           on_exit = false      // as a type invariant is, in a member
     )
         -> void
     {   STACKINSTR
         assert (n.kind);
+
+        //  A 'decreases' measure is only for a verifier, and so is anything
+        //  in the 'proof' group but a 'pre', whose callers may be unverified
+        if (
+            *n.kind == "decreases"
+            || (n.is_proof() && *n.kind != "pre")
+            )
+        {
+            return;
+        }
+
+        auto const is_post = *n.kind == "post" || on_exit;
 
         //  If this is one of Cpp2's predefined contract groups,
         //  make it convenient to use without cpp2:: qualification
@@ -5915,6 +6027,7 @@ public:
                 || name == "null_safety"
                 || name == "type_safety"
                 || name == "testing"
+                || name == "proof"
                 )
             {
                 name.insert(0, "cpp2::");
@@ -5932,7 +6045,7 @@ public:
 
         //  For a postcondition, we'll wrap it in a lambda and register it
         //
-        if (*n.kind == "post") {
+        if (is_post) {
             auto lambda_intro = build_capture_lambda_intro_for(n.captures, n.position(), true);
             printer.print_cpp2(
                 "cpp2_finally_presuccess.add(" +
@@ -5973,7 +6086,7 @@ public:
 
         //  For a postcondition, close out the lambda
         //
-        if (*n.kind == "post") {
+        if (is_post) {
             printer.print_cpp2( "} );", n.position()
             );
         }
@@ -6705,6 +6818,11 @@ public:
     )
         -> void
     {   STACKINSTR
+        if (n.is_ghost) {
+            sema.check(n);
+            return;
+        }
+
         // Helper for declarations with parent *template-head*s.
         auto const emit_parent_template_parameters = [&]() {
             auto parent_template_parameters = std::string{};
@@ -7334,6 +7452,10 @@ public:
             for (auto& stmt : compound_stmt->statements)
             {
                 assert(stmt);
+                //  Invariants are emitted in the members that check them
+                if (stmt->is_type_invariant()) {
+                    continue;
+                }
                 if (
                     !stmt->is_declaration()
                     && !stmt->is_using()
@@ -7908,7 +8030,11 @@ public:
                     function_returns.emplace_back(nullptr);        // no return type at all
                 }
 
-                if (func->has_postconditions()) {
+                if (
+                    func->has_postconditions()
+                    || !type_invariants_of(&n).empty()
+                    )
+                {
                     current_functions.back().prolog.statements.push_back("cpp2::finally_presuccess cpp2_finally_presuccess;");
                 }
 
@@ -7972,6 +8098,18 @@ public:
                     printer.emit_to_string(&print);
                     auto guard = stack_value(having_signature_emitted, nullptr);
                     emit(*c);
+                    printer.emit_to_string();
+                    if (!print.empty()) {
+                        current_functions.back().prolog.statements.push_back(print);
+                    }
+                }
+
+                for (auto* c : type_invariants_of(&n))
+                {
+                    auto print = std::string();
+                    printer.emit_to_string(&print);
+                    auto guard = stack_value(having_signature_emitted, nullptr);
+                    emit(*c, true);
                     printer.emit_to_string();
                     current_functions.back().prolog.statements.push_back(print);
                 }

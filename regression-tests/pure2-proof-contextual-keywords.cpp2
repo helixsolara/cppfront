@@ -1,0 +1,25 @@
+//  The words of the proof grammar stay usable as names
+old: (x: int) -> int = x - 1;
+
+holder: @struct type = {
+    ghost: int = 1;
+    trusted: int = 2;
+
+    invariant: (this) -> int = ghost + trusted;
+}
+
+decreases: (x: int) -> int = x + 1;
+
+proof: (x: int) -> int = {
+    invariant: int = x;
+    ghost := invariant;
+    ghost = decreases(ghost);
+    trusted := old(ghost);
+    return trusted;
+}
+
+main: () = {
+    h: holder = ();
+    h.ghost = 3;
+    std::cout << proof(1) << " (h.invariant())$ (h.ghost)$\n";
+}

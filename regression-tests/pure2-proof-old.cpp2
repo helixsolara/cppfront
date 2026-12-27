@@ -1,0 +1,34 @@
+append: (inout v: std::vector<int>, x: int)
+    post(v.size() == old(v.size()) + 1)
+    post(v.size() == old(v).size() + 1)
+    post(v.back() == old(x))
+= v.push_back(x);
+
+next_of: (x: int) -> (r: int)
+    post(r == old(x) + 1)
+    post(r > x$)
+= {
+    r = x + 1;
+}
+
+both: (x: int) -> (low: int, high: int)
+    post(low <= high)
+= {
+    low = x;
+    high = x + 1;
+}
+
+set: (out y: int, x: int)
+    post(y == x)
+= {
+    y = x;
+}
+
+main: () = {
+    v: std::vector = (1, 2);
+    append(v, 3);
+    y: int;
+    set(out y, 4);
+    b := both(1);
+    std::cout << v.size() << " " << next_of(1) << " " << y << " " << b.high << "\n";
+}

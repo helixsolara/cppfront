@@ -89,6 +89,8 @@ struct identifier_sym {
     bool standalone_assignment_to = false;
     bool is_captured = false;
     bool is_after_dot = false;
+    //  Read in a postcondition, which runs after the body
+    bool in_postcondition = false;
     bool safe_to_move = true;
     int safe_to_move_context = 0;
     //  The function expression the use is written in (0 for none), so two
@@ -370,6 +372,10 @@ class sema
 public:
     std::vector<error_entry>& errors;
     stable_vector<symbol>     symbols;
+
+    bool                      inside_postcondition = false;
+    bool                      declares_function_named_old = false;
+    std::vector<token const*> old_expressions;
     index_t                   global_token_counter = 1;
 
     std::vector<selection_statement_node const*> active_selections;
@@ -673,6 +679,17 @@ public:
         -> bool
     {
         auto ret = true;
+
+        //  'old(x)' in a contract must not be mistakable for a call
+        if (declares_function_named_old) {
+            for (auto const* t : old_expressions) {
+                errors.emplace_back(
+                    t->position(),
+                    "'old' here means the value on entry, but a function is also named 'old' - call it as '::old(...)' or rename it"
+                );
+                ret = false;
+            }
+        }
 
         //-----------------------------------------------------------------------
         //  Helpers for readability
@@ -1308,6 +1325,21 @@ private:
                 auto const& sym = std::get<symbol::active::identifier>(symbols[pos].sym);
                 assert (sym.identifier);
 
+                //  A postcondition reads a named return value or an 'out'
+                //  parameter as it is on exit, when every path has set it;
+                //  what it captures on entry is not yet set
+                if (
+                    sym.in_postcondition
+                    && !sym.is_captured
+                    && (
+                        decl->return_param
+                        || (decl->parameter && decl->parameter->pass == passing_style::out)
+                        )
+                    )
+                {
+                    break;
+                }
+
                 if (sym.is_use()
                     && is_definite_initialization(sym.identifier)
                     && !decl->return_param
@@ -1644,6 +1676,29 @@ public:
         const std::function skip_error = [](source_position, std::string_view){};
 
         const auto handle_error = emit_errors ? emit_error : skip_error;
+
+        if (n.is_ghost) {
+            if (
+                !(n.is_function() || n.is_object())
+                || n.parent_is_type()
+                || n.is_parameter()
+                )
+            {
+                handle_error(
+                    n.position(),
+                    "'ghost' is supported on local and namespace-scope objects and functions only, for now"
+                );
+                return false;
+            }
+        }
+
+        if (n.is_trusted && !n.is_function()) {
+            handle_error(
+                n.position(),
+                "'trusted' applies to functions only, for now"
+            );
+            return false;
+        }
 
         if (n.has_name("operator")) {
             handle_error(
@@ -2148,6 +2203,7 @@ public:
                 if (
                     !stmt->is_declaration()
                     && !stmt->is_using()
+                    && !stmt->is_type_invariant()
                     )
                 {
                     handle_error(
@@ -2443,6 +2499,7 @@ public:
         assert(sym.is_use());
         assert(sym.identifier);
 
+        sym.in_postcondition = inside_postcondition;
         indices_of_uses_per_scope.back().push_back(cpp2::unchecked_narrow<int>(std::ssize(symbols)));
         symbols.emplace_back(scope_depth, sym);
     }
@@ -2609,6 +2666,16 @@ public:
         inside_returns_list = false;
     }
 
+    auto start(contract_node const& n, int) -> void
+    {
+        inside_postcondition = *n.kind == "post";
+    }
+
+    auto end(contract_node const&, int) -> void
+    {
+        inside_postcondition = false;
+    }
+
     auto start(iteration_statement_node const& n, int) -> void
     {
         active_iterations.push_back(&n);
@@ -2638,6 +2705,10 @@ public:
 
     auto start(declaration_node const& n, int) -> void
     {
+        if (n.is_function() && n.has_name("old")) {
+            declares_function_named_old = true;
+        }
+
         if (n.is_function_expression()) {
             function_expressions.push_back(++function_expression_count);
             function_expression_scopes.push_back(unchecked_narrow<int>(std::ssize(indices_of_uses_per_scope) - 1));
@@ -3135,6 +3206,10 @@ public:
 
     auto start(postfix_expression_node const& n, int) -> void
     {
+        if (n.old_token) {
+            old_expressions.push_back(n.old_token);
+        }
+
         started_prefix_operators = false;
         started_postfix_operators_.push_back(true);
         if (auto id = std::get_if<primary_expression_node::id_expression>(&n.expr->expr)) {

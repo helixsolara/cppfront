@@ -213,6 +213,20 @@ n: namespace
 > Note: `@enum` is a metafunction, which provides an easy way to opt into a group of defaults, constraints, and generated functions. For details, see [`@enum`](metafunctions.md#enum).
 
 
+## <a id="ghost-trusted"></a> `ghost` and `trusted`
+
+`ghost` marks a local or namespace-scope object or function that exists only for a verifier. It produces no code, and run-time code that names it is an error. Ghost parameters and data members are not supported yet.
+
+`trusted` marks a function whose contracts a verifier is to assume without checking its body. The C++ is the same as without it.
+
+``` cpp
+ghost limit: int = 10;
+trusted clamp: (x: int) -> int post<proof>(clamp$(x$) < limit) = { /* ... */ }
+```
+
+Both words remain ordinary names elsewhere.
+
+
 ## <a id="aliases"></a> Aliases
 
 Aliases are pronounced **"synonym for"**, and written using the same **name `:` kind `=` value** [declaration syntax](../cpp2/declarations.md) as everything in Cpp2:

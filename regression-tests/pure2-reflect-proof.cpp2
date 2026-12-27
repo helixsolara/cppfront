@@ -1,0 +1,29 @@
+//  What a verifier reads: proof contracts, 'old', 'ghost' and 'trusted'
+checks: @sample_traverser type =
+{
+    used: int = 0;
+
+    invariant<proof>(used >= 0);
+
+    add: (inout this, count: int)
+        pre<proof>(count >= 0)
+        post<proof>(used == old(used) + count)
+        decreases(count, 0)
+    = {
+        i := 0;
+        while i < count next i += 1
+            invariant(i <= count)
+            decreases(count - i)
+        {
+            used += 1;
+        }
+    }
+
+    trusted model: (this, x: int) -> int = x;
+}
+
+main: () = {
+    c: checks = ();
+    c.add(3);
+    std::cout << c.model(1) << "\n";
+}

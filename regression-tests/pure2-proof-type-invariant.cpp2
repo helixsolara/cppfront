@@ -1,0 +1,48 @@
+counter: type = {
+    count: int = 0;
+    checks: int = 0;
+
+    invariant(count >= 0, "count stays positive");
+    invariant<proof>(count >= 0);
+    invariant(counted());
+
+    operator=: (out this) = { }
+
+    operator=: (out this, start: int) = {
+        count = start;
+    }
+
+    //  A call to it shows each check as it is made
+    counted: (this) -> bool = {
+        std::cout << "check ";
+        return true;
+    }
+
+    up: (inout this) = count += 1;
+
+    //  'checks' shows the check runs before this returns
+    down: (inout this) -> int = {
+        count -= 1;
+        return count;
+    }
+
+    reset: (inout this, out previous: int) = {
+        previous = count;
+        count = 0;
+    }
+
+    value: (this) -> int = count;
+}
+
+main: () = {
+    c: counter = (2);
+    std::cout << "| made\n";
+    c.up();
+    std::cout << "| up\n";
+    _ = c.down();
+    std::cout << "| down\n";
+    previous: int;
+    c.reset(out previous);
+    std::cout << "| reset from (previous)$\n";
+    std::cout << c.value() << "\n";
+}

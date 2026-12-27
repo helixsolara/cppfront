@@ -172,3 +172,46 @@ call_my_framework: (msg: * const char) = {
 //  Prints:
 //      sending error to my framework... [this is a test, this is only a test]
 ```
+
+
+## <a id="proofs"></a> Contracts for proofs
+
+These forms state what a function, loop or type promises, for a verifier to prove. There is no verifier yet.
+
+### The `proof` group
+
+A contract in the `proof` group is meant to be proved, not run: `post<proof>`, `assert<proof>` and `invariant<proof>` produce no code. A `pre<proof>` is still checked at run time, because a caller may not be verified; it reports to `cpp2::proof`.
+
+### Loop contracts
+
+`invariant` and `decreases` are written before a loop's body (after `next`, if there is one, and right after `do`):
+
+``` cpp
+while i < n next i += 1
+    invariant(i <= n)
+    decreases(n - i)
+{ }
+```
+
+An `invariant` outside the `proof` group is checked each time the condition is about to be evaluated, or at the start of each iteration of a `for`. A `decreases` lists one or more expressions that get smaller, compared in order; it takes no group or message and produces no code. A function can have `decreases` too, after its `pre` and `post`.
+
+### Type invariants
+
+An `invariant` statement in a type's body holds whenever no member is changing the object:
+
+``` cpp
+counter: type = {
+    count: int = 0;
+    invariant(count >= 0);
+}
+```
+
+Outside the `proof` group it is checked as each member with an `inout this` or `out this` parameter returns, private members included. As with `post`, the check runs before the expression of a `return` statement is evaluated.
+
+### `old()`
+
+In a postcondition, `old(x)` is the value of `x` on entry, the same as the capture `x$`. It is not allowed in other contracts, and a program with its own function named `old` must rename it or qualify the call to use `old()` in a contract.
+
+A postcondition can also read a named return value or an `out` parameter that has no initializer, since it runs after the body has set it.
+
+`invariant`, `decreases`, `old` and `proof` remain ordinary names elsewhere.

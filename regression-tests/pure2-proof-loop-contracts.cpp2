@@ -1,0 +1,46 @@
+sum_to: (n: int) -> int
+    pre<proof>(n >= 0)
+    decreases(n)
+= {
+    total := 0;
+    i := 0;
+    while i < n next i += 1
+        invariant(i <= n)
+        invariant<proof>(total >= 0)
+        decreases(n - i)
+    {
+        total += i;
+    }
+
+    j := 0;
+    do invariant(j <= n) decreases(n - j, 0) {
+        j += 1;
+    }
+    while j < n;
+
+    k := 0;
+    while k < n invariant(k <= n) {
+        k += 1;
+    }
+
+    values: std::vector = (1, 2, 3);
+    for values
+        invariant(total >= 0)
+    do (v) {
+        total += v;
+    }
+
+    m := 0;
+    for values next m += 1
+        invariant(m < 3, "m stays in range")
+    do (v) {
+        if v == 2 {
+            continue;
+        }
+        total += v;
+    }
+
+    return total + j + k + m;
+}
+
+main: () = std::cout << sum_to(5) << "\n";

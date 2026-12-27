@@ -334,6 +334,27 @@ auto starts_with_identifier_colon(std::string const& line)
     s.remove_prefix(j);
     i += j;
 
+    //  skip the 'ghost' and 'trusted' specifiers, which a name must follow
+    //  (either order, so look for each twice)
+    for (std::string_view specifier : {"ghost", "trusted", "ghost", "trusted"}) {
+        if (
+            !s.starts_with(specifier)
+            || std::ssize(s) <= std::ssize(specifier)
+            || !isspace(as_ctype(s[specifier.size()]))
+            )
+        {
+            continue;
+        }
+        auto k = std::ssize(specifier);
+        while (k < std::ssize(s) && isspace(as_ctype(s[k]))) {
+            ++k;
+        }
+        if (k < std::ssize(s) && s[k] != ':') {
+            s.remove_prefix(k);
+            i += k;
+        }
+    }
+
     //  see if it's an "operator @" name
     j = starts_with_operator(s);
     //  else see if it's a single identifier
