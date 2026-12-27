@@ -1,0 +1,10 @@
+pure2-verify-broken.cpp2...
+pure2-verify-broken.cpp2(3,57): error: addition might overflow i32
+pure2-verify-broken.cpp2(5,75): error: possible division by zero, or overflow of i32
+pure2-verify-broken.cpp2(10,5): error: a postcondition could not be proved on this return path (see the postcondition at line 7)
+pure2-verify-broken.cpp2(12,45): error: the value might not fit in u64
+pure2-verify-broken.cpp2(17,9): error: loop invariant: this invariant could not be proved to be maintained by the loop
+pure2-verify-broken.cpp2(18,7): error: addition might overflow i32
+pure2-verify-broken.cpp2(23,36): error: a precondition of 'needs' might not hold here (see the precondition at line 22)
+
+exit 1

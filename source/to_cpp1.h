@@ -8457,6 +8457,21 @@ public:
 
 
     //-----------------------------------------------------------------------
+    //  What -verify needs: the parse tree, and a way to report
+    //
+    auto proof_candidates() const -> cpp2::proof_candidates const&
+    {
+        return sema.candidates;
+    }
+
+    auto add_errors(std::vector<error_entry> const& more)
+        -> void
+    {
+        errors.insert(errors.end(), more.begin(), more.end());
+    }
+
+
+    //-----------------------------------------------------------------------
     //  debug_print
     //
     auto debug_print() const

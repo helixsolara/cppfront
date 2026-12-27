@@ -1,0 +1,7 @@
+//  Division and remainder truncate as C++ does, not as Dafny does
+
+q32: (a: i32, b: i32) -> (r: i32) pre<proof>(b > 0) post<proof>(true) = { r = a / b; r = a % b; }
+q64: (a: i64, b: i64) -> i64 pre<proof>(b != 0 && b != -1) post<proof>(true) = a / b;
+u: (a: u64, b: u32) -> u64 pre<proof>(b != 0) post<proof>(true) = a / b + a % b - a % b;
+trunc: () -> (r: i32) post<proof>(r == -3) = { x: i32 = -7; r = x / 2; }
+main: () = { std::cout << "(q32(7, 2))$ (q64(7, 2))$ (u(7, 2))$ (trunc())$\n"; }

@@ -1,0 +1,25 @@
+//  Each function here translates, and -verify must fail to prove each
+
+overflow: (a: i32, b: i32) -> i32 post<proof>(true) = a + b;
+
+int_min: (a: i32, b: i32) -> i32 pre<proof>(b != 0) post<proof>(true) = a / b;
+
+wrong: (a: i32) -> (r: i32) post<proof>(r == a)
+= {
+    r = 0;
+}
+
+negative: (i: i32) -> u64 post<proof>(true) = i;
+
+loops: (n: i32) -> i32 pre<proof>(n >= 0) post<proof>(true) = {
+    i: i32 = 0;
+    while i <= n
+        invariant<proof>(i <= n)
+    { i++; }
+    return i;
+}
+
+needs: (x: i32) pre<proof>(x > 0) post<proof>(true) = { }
+use: () post<proof>(true) = { needs(0); }
+
+main: () = { }

@@ -11,6 +11,7 @@
 //===========================================================================
 
 #include "to_cpp1.h"
+#include "dafny_run.h"
 
 static auto flag_debug_output = false;
 static cpp2::cmdline_processor::register_flag cmd_debug(
@@ -27,6 +28,98 @@ static cpp2::cmdline_processor::register_flag cmd_quiet(
     "Print only error output",
     []{ flag_quiet = true; }
 );
+
+//  Verification, added by the helixsolara/cppfront fork. No flag's name may
+//  start another's, since the first flag an argument starts is taken
+static auto flag_verify = false;
+static cpp2::cmdline_processor::register_flag cmd_verify(
+    9,
+    "verify",
+    "Prove with Dafny the functions that have 'proof' contracts",
+    []{ flag_verify = true; }
+);
+
+static auto flag_emit_dafny = false;
+static cpp2::cmdline_processor::register_flag cmd_emit_dafny(
+    9,
+    "emit-dafny",
+    "Write what -verify would prove, without running Dafny",
+    []{ flag_emit_dafny = true; }
+);
+
+static auto flag_dafny = std::string{};
+static cpp2::cmdline_processor::register_flag cmd_dafny(
+    9,
+    "dafny path",
+    "The Dafny that -verify runs",
+    nullptr,
+    [](std::string const& path) { flag_dafny = path; }
+);
+
+//  Translates the file's proofs and, for -verify, checks them. Errors are
+//  added to the compiler's own, so that the file fails as with any other
+static auto verify_proofs(
+    cpp2::cppfront&    compiler,
+    std::string const& source_file,
+    std::ostream&      out
+)
+    -> std::string
+{
+    auto const t = cpp2::dafny::translate(compiler);
+    if (!t.refusals.empty()) {
+        compiler.add_errors(t.refusals);
+        return {};
+    }
+    if (t.verified.empty() && t.trusted.empty()) {
+        return "   no functions opt in to verification\n";
+    }
+
+    auto name = std::filesystem::path(
+        cpp2::flag_cpp1_filename.empty() || cpp2::flag_cpp1_filename == "stdout"
+            ? source_file
+            : cpp2::flag_cpp1_filename
+    );
+    if (cpp2::flag_cpp1_filename.empty() || cpp2::flag_cpp1_filename == "stdout") {
+        name = name.filename();
+    }
+    name.replace_extension(".dfy");
+    {
+        auto file = std::ofstream{name, std::ios::binary};
+        file << t.text;
+        if (!file) {
+            compiler.add_errors({{ cpp2::source_position(-1, -1), "could not write " + name.string() }});
+            return {};
+        }
+    }
+
+    auto const names = [](std::vector<std::string> const& list) {
+        auto ret = std::string{};
+        for (auto const& n : list) {
+            ret += (ret.empty() ? "" : ", ") + n;
+        }
+        return ret;
+    };
+
+    if (!flag_verify) {
+        return "   wrote " + name.filename().string() + " (not verified)\n";
+    }
+
+    out.flush();
+    auto const errors = cpp2::dafny::verify(t, name.string(), flag_dafny);
+    if (!errors.empty()) {
+        compiler.add_errors(errors);
+        return {};
+    }
+
+    auto ret = std::string{};
+    if (!t.verified.empty()) {
+        ret += "   verified with Dafny " + std::string{cpp2::dafny::required_version} + ": " + names(t.verified) + "\n";
+    }
+    if (!t.trusted.empty()) {
+        ret += "   assumed without proof (trusted): " + names(t.trusted) + "\n";
+    }
+    return ret;
+}
 
 auto main(
     int   argc,
@@ -105,6 +198,11 @@ auto main(
         //  Generate Cpp1 (this may catch additional late errors)
         auto count = c.lower_to_cpp1();
 
+        auto verification = std::string{};
+        if ((flag_verify || flag_emit_dafny) && c.had_no_errors()) {
+            verification = verify_proofs(c, arg.text, out);
+        }
+
         //  If there were no errors, say so and generate Cpp1
         if (c.had_no_errors())
         {
@@ -164,7 +262,7 @@ auto main(
                     }
                 }
 
-                out << "\n";
+                out << "\n" << verification;
             }
         }
         //  Otherwise, print the errors

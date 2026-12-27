@@ -176,7 +176,7 @@ call_my_framework: (msg: * const char) = {
 
 ## <a id="proofs"></a> Contracts for proofs
 
-These forms state what a function, loop or type promises, for a verifier to prove. There is no verifier yet.
+These forms state what a function, loop or type promises, for a verifier to prove: see [Verification with Dafny](verify.md).
 
 ### The `proof` group
 

@@ -367,9 +367,26 @@ auto is_definite_last_use(token const* t)
 //
 //-----------------------------------------------------------------------
 //
+//  What -verify looks at: every function, and whether it has a contract in
+//  the 'proof' group somewhere inside (helixsolara/cppfront fork)
+struct proof_candidates
+{
+    struct function {
+        declaration_node const* decl;
+        bool                    proves = false;
+    };
+
+    std::vector<function>             functions;
+    std::vector<std::size_t>          open;
+    std::vector<contract_node const*> outside_functions;
+};
+
+
 class sema
 {
 public:
+    proof_candidates candidates;
+
     std::vector<error_entry>& errors;
     stable_vector<symbol>     symbols;
 
@@ -2669,6 +2686,17 @@ public:
     auto start(contract_node const& n, int) -> void
     {
         inside_postcondition = *n.kind == "post";
+
+        if (n.is_proof()) {
+            if (candidates.open.empty()) {
+                candidates.outside_functions.push_back(&n);
+            }
+            //  Every function around the contract opts in, so that a proof
+            //  written inside a function expression is refused, not skipped
+            for (auto i : candidates.open) {
+                candidates.functions[i].proves = true;
+            }
+        }
     }
 
     auto end(contract_node const&, int) -> void
@@ -2705,6 +2733,11 @@ public:
 
     auto start(declaration_node const& n, int) -> void
     {
+        if (n.is_function()) {
+            candidates.open.push_back(candidates.functions.size());
+            candidates.functions.push_back({ &n });
+        }
+
         if (n.is_function() && n.has_name("old")) {
             declares_function_named_old = true;
         }
@@ -2751,6 +2784,10 @@ public:
 
     auto end(declaration_node const& n, int) -> void
     {
+        if (n.is_function()) {
+            candidates.open.pop_back();
+        }
+
         if (n.is_function_expression()) {
             assert(std::ssize(function_expressions) > 1);
             function_expressions.pop_back();
