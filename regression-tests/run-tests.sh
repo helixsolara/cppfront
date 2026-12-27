@@ -249,7 +249,14 @@ fi
 ################
 cppfront_cmd="cppfront.exe"
 echo "Building cppfront"
-$compiler_cmd"$cppfront_cmd" ../source/cppfront.cpp
+# Added by the helixsolara/cppfront fork: with -verify, cppfront.cpp has more
+# sections than MSVC's default object format holds
+bigobj=""
+if [[ "$cxx_compiler" == *"cl.exe"* ]]; then
+    bigobj="-bigobj"
+fi
+# The flag comes first, since the command ends with the output name's option
+${compiler_cmd%% *} $bigobj ${compiler_cmd#* }"$cppfront_cmd" ../source/cppfront.cpp
 if [[ $? -ne 0 ]]; then
     echo "Compilation failed"
     exit 2
@@ -288,6 +295,11 @@ for test_file in $tests; do
         # NB the -include-std option is added temporarily until modules are more stable
         opt="-p -include-std"
     fi
+    # Added by the helixsolara/cppfront fork: what -verify would prove is kept
+    # as a result too (run-verify-tests.sh runs Dafny on it)
+    if [[ $test_name == "pure2-verify-"* ]]; then
+        opt="$opt -emit-dafny"
+    fi
     echo "    Testing $descr: $test_name.cpp2"
 
     ########
@@ -300,6 +312,9 @@ for test_file in $tests; do
     ########
     # The C++1 generation output has to exist and to be tracked by git
     check_file "$expected_output" "Cpp1 generation output file"
+    if [[ -f "$expected_results_dir/$test_name.dfy" ]]; then
+        check_file "$expected_results_dir/$test_name.dfy" "generated Dafny file"
+    fi
 
     ########
     # Check the generated code

@@ -1,0 +1,26 @@
+//  What -verify can't check yet is refused, never passed over
+
+text: (s: std::string) -> i32 post<proof>(true) = 1;
+
+floating: (x: double) post<proof>(true) = { }
+
+unknown: (x: i32) -> i32 post<proof>(true) = helper(x);
+
+ranged: () post<proof>(true) = { for (1, 2) do (e) { _ = e; } }
+
+jumping: () post<proof>(true) = { i: i32 = 0; while i < 1 next i++ { continue; } }
+
+nested: (x: i32) -> i32 post<proof>(true) = helper(x) + 1;
+
+flagged: (x: i32) pre<proof, false>(x > 0) = { }
+
+twice: (x: i32) -> i32 post<proof>(true) = x;
+twice: (x: bool) -> bool = x;
+
+held: @value type = {
+    member: (this, x: i32) post<proof>(true) = { }
+}
+
+helper: (x: i32) -> i32 = x;
+
+main: () = { }

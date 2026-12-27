@@ -1,0 +1,42 @@
+//  Functions that Dafny proves with -verify
+
+add: (a: i32, b: i32) -> i32
+    pre<proof>  (a >= 0 && b >= 0 && a <= 1000 && b <= 1000)
+    post<proof> (true)
+= a + b;
+
+half: (a: i32) -> (r: i32) post<proof>(r == a / 2) = { r = a / 2; }
+
+count: (n: i32) -> (i: i32 = 0)
+    pre<proof>(n >= 0)
+    post<proof>(i == n)
+= {
+    while i < n next i++
+        invariant<proof>(0 <= i && i <= n)
+        decreases(n - i)
+    { }
+}
+
+bump: (inout x: i32) pre<proof>(x < 100) post<proof>(x == old(x) + 1) = { x += 1; }
+
+caller: () -> i32 post<proof>(true) = {
+    v: i32 = 5;
+    bump(v);
+    v2 := add(v, 2);
+    assert<proof>(v2 >= 0 || v2 < 0);
+    return v2;
+}
+
+narrow: (x: u8, y: std::size_t) -> std::size_t
+    pre<proof>(x < 200u && y < 1000u)
+    post<proof>(true)
+= {
+    z: u32 = x + 1u;
+    return y + z + 4u;
+}
+
+max: (method: i32, seq: i32) -> (nat: i32) post<proof>(nat >= method && nat >= seq) = {
+    if method >= seq { nat = method; } else { nat = seq; }
+}
+
+main: () = { std::cout << "(add(1, 2))$ (count(3))$ (caller())$\n"; }
