@@ -1,0 +1,4 @@
+pure2-proof-old-name-clash-error.cpp2...
+pure2-proof-old-name-clash-error.cpp2(3,18): error: 'old' here means the value on entry, but a function is also named 'old' - call it as '::old(...)' or rename it
+  ==> program violates initialization safety guarantee - see previous errors
+

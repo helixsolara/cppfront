@@ -1,0 +1,5 @@
+old: (x: int) -> int = x;
+
+f: (x: int) post(old(x) > 0) = { }
+
+main: () = f(1);

@@ -263,6 +263,9 @@ declaration: @polymorphic_base @copy_constructible type =
     is_private       : (this) -> bool = n*.is_private();
     is_default_access: (this) -> bool = n*.is_default_access();
 
+    is_ghost         : (this) -> bool = n*.is_ghost;
+    is_trusted       : (this) -> bool = n*.is_trusted;
+
     default_to_public   : (inout this) = _ = n*.make_public();
     default_to_protected: (inout this) = _ = n*.make_protected();
     default_to_private  : (inout this) = _ = n*.make_private();
@@ -607,6 +610,16 @@ type_declaration: @copy_constructible type =
         assert( n*.is_type() );
     }
 
+    get_invariants: (this)
+        -> std::vector<contract>
+    = {
+        ret: std::vector<contract> = ();
+        for n*.get_type_invariants() do (c) {
+            _ = ret.emplace_back( c, this );
+        }
+        return ret;
+    }
+
 
     is_polymorphic: (this)       -> bool = n*.is_polymorphic();
     is_final      : (this)       -> bool = n*.is_type_final();
@@ -937,6 +950,9 @@ postfix_expression: @copy_constructible type =
     }
 
     get_primary_expression: (this) -> primary_expression = (this.n*.expr.get(), this);
+
+    //  Whether 'old(e)' was written, which reads as the capture '(e)$'
+    is_old: (this) -> bool = n*.old_token != nullptr;
 
     term_t: @copy_constructible type = {
         private term_: * const postfix_expression_node::term;
@@ -1508,6 +1524,17 @@ iteration_statement: @copy_constructible type =
     is_for  : (this) -> bool = n*.is_for  ();
     has_next: (this) -> bool = n*.has_next();
 
+    //  'invariant' and 'decreases', written before the body
+    get_contracts: (this)
+        -> std::vector<contract>
+    = {
+        ret: std::vector<contract> = ();
+        for n*.contracts do (c) {
+            _ = ret.emplace_back( c.get(), this );
+        }
+        return ret;
+    }
+
     get_label             : (this) -> std::string           = n*.get_label().to_string();
     get_next_expression   : (this) -> assignment_expression = (n*.get_next_expression(),    this);
     get_do_while_condition: (this) -> logical_or_expression = (n*.get_do_while_condition(), this);
@@ -1519,7 +1546,8 @@ iteration_statement: @copy_constructible type =
 
 
 //-----------------------------------------------------------------------
-//  Contracts - a function's pre and post, and assert statements
+//  Contracts - a function's pre, post and decreases, a loop's invariant and
+//  decreases, a type's invariant, and assert statements
 //
 contract: @copy_constructible type =
 {
@@ -1538,6 +1566,9 @@ contract: @copy_constructible type =
     is_precondition : (this) -> bool        = get_kind() == "pre";
     is_postcondition: (this) -> bool        = get_kind() == "post";
     is_assertion    : (this) -> bool        = get_kind() == "assert";
+    is_invariant    : (this) -> bool        = get_kind() == "invariant";
+    is_decreases    : (this) -> bool        = get_kind() == "decreases";
+    is_proof        : (this) -> bool        = n*.is_proof();
 
     //  Empty when the contract names no group
     get_group: (this) -> std::string = {
@@ -1556,6 +1587,17 @@ contract: @copy_constructible type =
     }
 
     get_condition: (this) -> logical_or_expression = (n*.condition.get(), this);
+
+    //  The expressions of 'decreases' after the first, which is the condition
+    get_measures: (this)
+        -> std::vector<logical_or_expression>
+    = {
+        ret: std::vector<logical_or_expression> = ();
+        for n*.measures do (m) {
+            _ = ret.emplace_back( m.get(), this );
+        }
+        return ret;
+    }
 
     has_message: (this) -> bool       = n*.message as bool;
     get_message: (this) -> expression = (n*.message.get(), this);
@@ -3037,6 +3079,9 @@ simple_traverser: type = {
     traverse: (virtual inout this, c: meta::contract) =
     {
         pre_traverse(c.get_condition());
+        for c.get_measures() do (m) {
+            pre_traverse(m);
+        }
         if c.has_message() {
             pre_traverse(c.get_message());
         }
@@ -3110,6 +3155,10 @@ simple_traverser: type = {
 
     traverse: (virtual inout this, stmt: meta::iteration_statement) =
     {
+        for stmt.get_contracts() do (c) {
+            pre_traverse(c);
+        }
+
         if stmt.is_do() || stmt.is_while() {
             pre_traverse(stmt.get_do_while_condition());
             pre_traverse(stmt.get_do_while_body());
@@ -3761,6 +3810,10 @@ sample_traverser: (t: meta::type_declaration, indent: i32 = 0) =
         _ = ns;
     }
 
+    for t.get_invariants() do (c) {
+        sample_traverser(c, indent+1);
+    }
+
     for t.get_members() do (m) {
         sample_traverser(m, indent+1);
     }
@@ -3857,6 +3910,10 @@ sample_traverser: (c: meta::contract, indent: i32) =
     }
     sample_print("condition:", indent+1);
     sample_traverser(c.get_condition(), indent+2);
+    for c.get_measures() do (m) {
+        sample_print("then:", indent+1);
+        sample_traverser(m, indent+2);
+    }
     if c.has_message() {
         sample_print("message:", indent+1);
         sample_traverser(c.get_message(), indent+2);
@@ -3934,6 +3991,10 @@ sample_traverser: (stmt: meta::return_statement, indent: i32) =
 
 sample_traverser: (stmt: meta::iteration_statement, indent: i32) =
 {
+    for stmt.get_contracts() do (c) {
+        sample_traverser(c, indent);
+    }
+
     if stmt.is_do() || stmt.is_while() {
         if stmt.is_do() {
             sample_print("do loop:", indent);

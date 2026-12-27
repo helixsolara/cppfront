@@ -628,6 +628,12 @@ auto inline type_safety = contract_group(
         report_and_terminate("Type safety",   msg CPP2_SOURCE_LOCATION_ARG);
     }
 );
+//  'pre<proof>' conditions, which unverified callers can still violate
+auto inline proof = contract_group(
+    [](CPP2_MESSAGE_PARAM msg CPP2_SOURCE_LOCATION_PARAM)noexcept {
+        report_and_terminate("Proof",         msg CPP2_SOURCE_LOCATION_ARG);
+    }
+);
 auto inline testing = contract_group(
     [](CPP2_MESSAGE_PARAM msg CPP2_SOURCE_LOCATION_PARAM)noexcept {
         report_and_terminate("Testing",       msg CPP2_SOURCE_LOCATION_ARG);

@@ -1,0 +1,3 @@
+f: (x: int) decreases(x, "no") = { }
+
+main: () = f(1);

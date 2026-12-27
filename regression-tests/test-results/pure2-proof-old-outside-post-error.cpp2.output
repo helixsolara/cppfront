@@ -1,0 +1,3 @@
+pure2-proof-old-outside-post-error.cpp2...
+pure2-proof-old-outside-post-error.cpp2(1,17): error: 'old()' is only meaningful in a postcondition (at 'old')
+

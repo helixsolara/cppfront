@@ -1,0 +1,25 @@
+ghost limit: int = 10;
+
+ghost within: (x: int) -> bool == x < limit;
+
+trusted clamp: (x: int) -> int
+    post<proof>(within(clamp$(x$)))
+= {
+    if x >= 9 {
+        return 9;
+    }
+    return x;
+}
+
+trusted ghost model: (x: int) -> int = x;
+
+run: (x: int) -> int
+    pre<proof>(x >= 0, "x is not negative")
+    post<proof>(within(x))
+= {
+    ghost entry := x;
+    assert<proof>(entry == x);
+    return x + 1;
+}
+
+main: () = std::cout << run(1) << " " << clamp(20) << "\n";

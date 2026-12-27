@@ -1065,6 +1065,9 @@ struct postfix_expression_node
     std::vector<term> ops;
     capture_group* cap_grp = {};
 
+    //  Set when the source wrote 'old(e)', which is held as the capture '(e)$'
+    token const* old_token = {};
+
     ~postfix_expression_node();
 
     //  API
@@ -2214,9 +2217,15 @@ auto postfix_expression_node::to_string() const
 {
     assert (expr);
     auto ret = expr->to_string();
+    if (old_token) {
+        ret = "old" + ret;
+    }
 
     for (auto const& x : ops) {
         assert (x.op);
+        if (old_token && x.op->type() == lexeme::Dollar) {
+            continue;
+        }
         if(x.op->as_string_view() != "(") { // Brackets are handled by the expression list.
             ret += x.op->as_string_view();
         }
@@ -2376,6 +2385,8 @@ false;
 
 struct parameter_declaration_node;
 
+struct contract_node;
+
 struct iteration_statement_node
 {
     token const*                                label      = {};
@@ -2386,6 +2397,9 @@ struct iteration_statement_node
     std::unique_ptr<expression_node>            range;              // used for "for", else null
     std::unique_ptr<parameter_declaration_node> parameter;          // used for "for", else null
     std::unique_ptr<statement_node>             body;               // used for "for", else null
+
+    //  'invariant' and 'decreases' contracts written before the loop body
+    std::vector<std::unique_ptr<contract_node>> contracts;
 
     // Out-of-line definition of the dtor is necessary due to the forward-declared
     // type(s) used in a std::unique_ptr as a member
@@ -2590,6 +2604,13 @@ struct contract_node
     std::unique_ptr<logical_or_expression_node>      condition;
     std::unique_ptr<expression_node>                 message = {};
 
+    //  The second and later expressions of 'decreases(a, b, ...)'
+    std::vector<std::unique_ptr<logical_or_expression_node>> measures;
+
+    //  Proved by a verifier, not run (a 'pre' in the proof group is run)
+    auto is_proof() const
+        -> bool;
+
     contract_node( source_position pos )
         : open_bracket{pos}
     { }
@@ -2618,6 +2639,10 @@ struct contract_node
 
         assert(condition);
         condition->visit(v, depth+1);
+
+        for (auto const& m : measures) {
+            m->visit(v, depth+1);
+        }
 
         if (message) {
             message->visit(v, depth+1);
@@ -2726,6 +2751,10 @@ struct statement_node
     auto is_iteration  () const -> bool { return statement.index() == iteration;   }
     auto is_using      () const -> bool { return statement.index() == using_;      }
     auto is_contract   () const -> bool { return statement.index() == contract;    }
+
+    //  An 'invariant' written in a type's body
+    auto is_type_invariant() const
+        -> bool;
     auto is_inspect    () const -> bool { return statement.index() == inspect;     }
     auto is_jump       () const -> bool { return statement.index() == jump;        }
 
@@ -3580,6 +3609,11 @@ struct declaration_node
     > type;
 
     bool is_static = false;
+
+    //  Ghost code exists for the verifier and is erased from the C++;
+    //  a trusted declaration's contracts are assumed, not proved
+    bool is_ghost   = false;
+    bool is_trusted = false;
 
     std::vector<std::unique_ptr<id_expression_node>> metafunctions;
     std::unique_ptr<parameter_declaration_list_node> template_parameters;
@@ -4612,6 +4646,10 @@ public:
         return ret;
     }
 
+    //  The 'invariant' contracts written in a type's body
+    auto get_type_invariants()
+        -> std::vector<contract_node*>;
+
     auto get_function_returns()
         -> std::vector<parameter_declaration_node*>
     {
@@ -4921,11 +4959,12 @@ auto declaration_node::is_coroutine() const
 auto function_type_node::has_postconditions() const
     -> bool
 {
+    //  A 'post<proof>' is not run, so it needs no code in the function
     return
         std::find_if(
             contracts.begin(),
             contracts.end(),
-            [](auto const& e){ return *e->kind == "post"; }
+            [](auto const& e){ return *e->kind == "post" && !e->is_proof(); }
         ) != contracts.end();
 }
 
@@ -5341,6 +5380,9 @@ auto iteration_statement_node::visit(auto& v, int depth)
     if (identifier) {
         identifier->visit(v, depth+1);
     }
+    for (auto const& c : contracts) {
+        c->visit(v, depth+1);
+    }
     if (statements) {
         statements->visit(v, depth+1);
     }
@@ -5501,6 +5543,40 @@ binary_expression_node<Name, Term>::~binary_expression_node() = default;
 alternative_node::~alternative_node() = default;
 
 iteration_statement_node::~iteration_statement_node() = default;
+
+auto declaration_node::get_type_invariants()
+    -> std::vector<contract_node*>
+{
+    auto ret = std::vector<contract_node*>{};
+    if (
+        is_type()
+        && initializer
+        && initializer->is_compound()
+        )
+    {
+        for (auto const& stmt : initializer->get_if<compound_statement_node>()->statements) {
+            if (stmt->is_type_invariant()) {
+                ret.push_back( std::get<statement_node::contract>(stmt->statement).get() );
+            }
+        }
+    }
+    return ret;
+}
+
+auto statement_node::is_type_invariant() const
+    -> bool
+{
+    return
+        is_contract()
+        && *std::get<contract>(statement)->kind == "invariant"
+        ;
+}
+
+auto contract_node::is_proof() const
+    -> bool
+{
+    return group && group->to_string() == "proof";
+}
 
 template_argument::~template_argument() = default;
 
@@ -5814,10 +5890,16 @@ auto pretty_print_visualize(postfix_expression_node const& n, int indent)
     assert(n.expr);
 
     auto ret = pretty_print_visualize(*n.expr, indent);
+    if (n.old_token) {
+        ret = "old" + ret;
+    }
 
     for (auto& op : n.ops)
     {
         assert(op.op);
+        if (n.old_token && op.op->type() == lexeme::Dollar) {
+            continue;
+        }
         if (op.expr_list) {
             assert (op.op_close);
             ret += pretty_print_visualize(*op.expr_list, indent);
@@ -6024,6 +6106,12 @@ auto pretty_print_visualize(iteration_statement_node const& n, int indent)
         stmts += pretty_print_visualize(*n.statements, indent+1);
     }
 
+    auto contracts = std::string{};
+    for (auto const& c : n.contracts) {
+        assert(c);
+        contracts += pretty_print_visualize(*c, indent+1);
+    }
+
     //  Then slot them in where appropriate
 
     auto ret = std::string{};
@@ -6148,6 +6236,10 @@ auto pretty_print_visualize(contract_node const& n, int indent)
     }
 
     ret += "( " + pretty_print_visualize(*n.condition, indent);
+
+    for (auto const& m : n.measures) {
+        ret += ", " + pretty_print_visualize(*m, indent);
+    }
 
     if (n.message) {
         ret += ", " + pretty_print_visualize(*n.message, indent);
@@ -6632,6 +6724,11 @@ class parser
     mutable bool                              is_function_body_extents_sorted = false;
     bool                                      is_inside_call_expr = false;
 
+    //  Set while a contract's condition is parsed: its kind, and for a 'post'
+    //  the capture group that 'old()' adds to
+    token const*                              contract_kind = {};
+    capture_group*                            post_captures = {};
+
 public:
     auto is_within_function_body(source_position p) const
     {
@@ -7107,9 +7204,52 @@ private:
         }
 
         auto n = std::make_unique<postfix_expression_node>();
+
+        //  Inside a contract, 'old(e)' is the value of 'e' on entry, which is
+        //  what '(e)$' captures
+        if (
+            contract_kind
+            && curr() == "old"
+            && peek(1)
+            && peek(1)->type() == lexeme::LeftParen
+            )
+        {
+            if (*contract_kind != "post") {
+                error("'old()' is only meaningful in a postcondition");
+                return {};
+            }
+            if (current_capture_groups.empty() || current_capture_groups.back() != post_captures) {
+                error("'old()' cannot appear inside a function expression");
+                return {};
+            }
+            n->old_token = &curr();
+            next();
+        }
+
         n->expr = primary_expression();
         if (!(n->expr)) {
             return {};
+        }
+
+        if (n->old_token)
+        {
+            auto list = std::get_if<primary_expression_node::expression_list>(&n->expr->expr);
+            if (
+                !list
+                || std::ssize((*list)->expressions) != 1
+                )
+            {
+                error("'old()' takes exactly one expression");
+                return {};
+            }
+            if (n->cap_grp) {
+                error("'$' and 'old()' cannot be nested");
+                return {};
+            }
+            generated_tokens->emplace_back( "$", n->old_token->position(), lexeme::Dollar );
+            n->cap_grp = current_capture_groups.back();
+            n->cap_grp->add(n.get());
+            n->ops.push_back( postfix_expression_node::term{&generated_tokens->back()} );
         }
 
         while (
@@ -8512,6 +8652,21 @@ private:
             return true;
         };
 
+        auto handle_loop_contracts = [&]() -> bool {
+            while (auto c = contract(true)) {
+                if (
+                    *c->kind != "invariant"
+                    && *c->kind != "decreases"
+                    )
+                {
+                    error("only 'invariant' and 'decreases' contracts are allowed on loops", false, c->position());
+                    return false;
+                }
+                n->contracts.push_back( std::move(c) );
+            }
+            return true;
+        };
+
         auto handle_logical_expression = [&]() -> bool {
             auto x = logical_or_expression();
             if (!x) {
@@ -8540,6 +8695,7 @@ private:
         {
             if (!handle_logical_expression  ()) { return {}; }
             if (!handle_optional_next_clause()) { return {}; }
+            if (!handle_loop_contracts      ()) { return {}; }
             if (!handle_compound_statement  ()) { return {}; }
             if (!done() && curr().type() == lexeme::Semicolon) {
                 error("a loop body may not be followed by a semicolon (empty statements are not allowed)");
@@ -8552,6 +8708,7 @@ private:
         //
         else if (*n->identifier == "do")
         {
+            if (!handle_loop_contracts      ()) { return {}; }
             if (!handle_compound_statement  ()) { return {}; }
             if (!handle_optional_next_clause()) { return {}; }
             if (curr() != "while") {
@@ -8584,6 +8741,7 @@ private:
             }
 
             if (!handle_optional_next_clause()) { return {}; }
+            if (!handle_loop_contracts      ()) { return {}; }
 
             if (
                 curr() != "do"
@@ -9062,9 +9220,29 @@ private:
             return;
         }
 
-        else if (auto s = contract()) {
-            if (*s->kind != "assert") {
-                error("only 'assert' contracts are allowed at statement scope");
+        //  'invariant' and 'decreases' are contracts in a type body only, so that
+        //  a function body can still call functions of those names
+        else if (auto s = contract(
+                    !current_declarations.empty()
+                    && current_declarations.back()
+                    && current_declarations.back()->is_type()
+                    )
+            )
+        {
+            auto in_type_body = !current_declarations.empty()
+                && current_declarations.back()
+                && current_declarations.back()->is_type();
+            if (
+                *s->kind != "assert"
+                && !(in_type_body && *s->kind == "invariant")
+                )
+            {
+                if (*s->kind == "decreases") {
+                    error("'decreases' belongs on a function or a loop, not in a type", false, s->position());
+                }
+                else {
+                    error("only 'assert' contracts are allowed at statement scope");
+                }
                 n = nullptr;
                 return;
             }
@@ -9517,20 +9695,39 @@ private:
     //G contract-kind: one of
     //G     'pre' 'post' 'assert'
     //G
-    auto contract()
+    //  'invariant' and 'decreases' are ordinary identifiers except where the
+    //  caller asks for them, and there only when a '(' or '<' follows
+    auto at_proof_contract()
+        -> bool
+    {
+        return
+            !done()
+            && (curr() == "invariant" || curr() == "decreases")
+            && peek(1)
+            && (peek(1)->type() == lexeme::LeftParen || peek(1)->type() == lexeme::Less)
+            ;
+    }
+
+    auto contract(bool proof_kinds)
         -> std::unique_ptr<contract_node>
     {
+        if (done()) {
+            return {};
+        }
+
         auto n = std::make_unique<contract_node>(curr().position());
 
         if (
             curr() != "pre"
             && curr() != "post"
             && curr() != "assert"
+            && !(proof_kinds && at_proof_contract())
             )
         {
             return {};
         }
         n->kind = &curr();
+        auto is_decreases = curr() == "decreases";
 
         auto guard =
             curr() == "post"
@@ -9570,11 +9767,26 @@ private:
             next();
         }
 
+        if (is_decreases && n->group) {
+            error("'decreases' has no contract group", false, n->position());
+            return {};
+        }
+
         if (curr().type() != lexeme::LeftParen) {
             error("expected '(' before the contract condition");
             return {};
         }
         next();
+
+        //  Parse the condition and what follows it knowing the contract's kind,
+        //  which is what makes 'old()' mean anything
+        auto restore = [this, kind = contract_kind, captures = post_captures]{
+            contract_kind = kind;
+            post_captures = captures;
+        };
+        auto restore_on_return = cpp2::finally(restore);
+        contract_kind = n->kind;
+        post_captures = *n->kind == "post" ? &n->captures : nullptr;
 
         auto condition = logical_or_expression();
         if (!condition) {
@@ -9583,8 +9795,33 @@ private:
         }
         n->condition = std::move(condition);
 
+        //  'decreases' takes a list of measures and no message
+        while (
+            is_decreases
+            && curr().type() == lexeme::Comma
+            && peek(1)
+            && peek(1)->type() != lexeme::RightParen
+            )
+        {
+            next();
+            if (is_literal(curr().type()) && curr().type() == lexeme::StringLiteral) {
+                error("'decreases' takes no message");
+                return {};
+            }
+            auto measure = logical_or_expression();
+            if (!measure) {
+                error("invalid 'decreases' expression", true, {}, true);
+                return {};
+            }
+            n->measures.push_back( std::move(measure) );
+        }
+
         //  Now check for the optional string message
-        if (curr().type() == lexeme::Comma) {
+        if (
+            !is_decreases
+            && curr().type() == lexeme::Comma
+            )
+        {
             next();
             n->message = expression();
             if (!n->message) {
@@ -9667,6 +9904,7 @@ private:
             && curr().type() != lexeme::Arrow
             && curr() != "requires"
             && (curr() != "pre" && curr() != "post")
+            && !at_proof_contract()
             )
         {
             auto start_pos = pos;
@@ -9766,8 +10004,8 @@ private:
             }
         }
 
-        //  Pre/post conditions
-        while (auto c = contract())
+        //  Pre/post conditions and termination measures
+        while (auto c = contract(true))
         {
             if (!my_decl) {
                 error("a function type alias with contracts is not yet supported");
@@ -9777,9 +10015,10 @@ private:
             if (
                 *c->kind != "pre"
                 && *c->kind != "post"
+                && *c->kind != "decreases"
                 )
             {
-                error("only 'pre' and 'post' contracts are allowed on functions");
+                error("only 'pre', 'post' and 'decreases' contracts are allowed on functions", false, c->position());
                 return {};
             }
             n->contracts.push_back( std::move(c) );
@@ -10648,6 +10887,26 @@ private:
                 return {};
             }
 
+            //  'ghost' and 'trusted' are specifiers only when a name follows, so
+            //  they remain usable as names
+            auto is_ghost   = false;
+            auto is_trusted = false;
+            while (
+                !is_parameter
+                && (curr() == "ghost" || curr() == "trusted")
+                && peek(1)
+                && peek(1)->type() == lexeme::Identifier
+                )
+            {
+                auto& flag = curr() == "ghost" ? is_ghost : is_trusted;
+                if (flag) {
+                    error("'" + curr().to_string() + "' is written twice");
+                    return {};
+                }
+                flag = true;
+                next();
+            }
+
             //  A template specialization's name may be qualified with the
             //  namespace of the template it specializes: 'std::hash<widget>'
             auto specialization_qualifier = std::vector<token const*>{};
@@ -10759,6 +11018,14 @@ private:
                     return {};
                 }
 
+                if (is_ghost || is_trusted) {
+                    errors.emplace_back(
+                        curr().position(),
+                        "an alias cannot be 'ghost' or 'trusted'"
+                    );
+                    return {};
+                }
+
                 n->pos        = start_pos;
                 n->identifier = std::move(id);
                 n->access     = access;
@@ -10784,6 +11051,8 @@ private:
                 return {};
             }
             n->specialization_qualifier = std::move(specialization_qualifier);
+            n->is_ghost   = is_ghost;
+            n->is_trusted = is_trusted;
         }
 
         assert(n);

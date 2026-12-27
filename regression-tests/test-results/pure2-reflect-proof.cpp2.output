@@ -1,0 +1,119 @@
+pure2-reflect-proof.cpp2...Type: checks
+  invariant contract
+    group: proof
+    condition:
+      relational
+        term:
+            used
+        op: >=
+        term:
+            0
+  Declaration: used
+    Object: name used, type int
+      Initializer:
+          0
+  Declaration: add
+      Function: add
+        Parameters:
+          parameter:
+            passing style: inout
+            declaration:
+              Object: name this, type _
+          parameter:
+            passing style: in
+            declaration:
+              Object: name count, type int
+        Contracts:
+          pre contract
+            group: proof
+            condition:
+              relational
+                term:
+                    count
+                op: >=
+                term:
+                    0
+          post contract
+            group: proof
+            condition:
+              equality
+                term:
+                    used
+                op: ==
+                term:
+                  additive
+                    term:
+                      postfix expression
+                        expression
+                            (
+                                used
+                            )
+                        op: $
+                    op: +
+                    term:
+                        count
+          decreases contract
+            condition:
+                count
+            then:
+                0
+        Body:
+          compound statement
+              Declaration: i
+                Object: name i, type _
+                  Initializer:
+                      0
+              invariant contract
+                condition:
+                  relational
+                    term:
+                        i
+                    op: <=
+                    term:
+                        count
+              decreases contract
+                condition:
+                  additive
+                    term:
+                        count
+                    op: -
+                    term:
+                        i
+              while loop:
+                condition:
+                  relational
+                    term:
+                        i
+                    op: <
+                    term:
+                        count
+                body:
+                  compound statement
+                    assignment
+                      term:
+                          used
+                      op: +=
+                      term:
+                          1
+                next expression:
+                  assignment
+                    term:
+                        i
+                    op: +=
+                    term:
+                        1
+  Declaration: model
+      Function: model
+        Parameters:
+          parameter:
+            passing style: in
+            declaration:
+              Object: name this, type _
+          parameter:
+            passing style: in
+            declaration:
+              Object: name x, type int
+        Body:
+            x
+ ok (all Cpp2, passes safety checks)
+

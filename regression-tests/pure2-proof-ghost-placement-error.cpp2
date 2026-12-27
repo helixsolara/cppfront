@@ -1,0 +1,7 @@
+holder: type = {
+    ghost count: int = 0;
+}
+
+trusted value: int = 1;
+
+main: () = { }
