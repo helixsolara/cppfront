@@ -1,0 +1,31 @@
+counter: type = {
+    value: i32 = 0;
+
+    public get: (this) -> i32 == value;
+
+    public bump: (inout this)
+        pre<proof>(value < 1000)
+        post<proof>(value == value$ + 1)
+    = {
+        value++;
+    }
+
+    public reset: (inout this)
+        post<proof>(value == 0)
+    = {
+        value = 0;
+    }
+}
+
+pair_up: () -> (r: i32 = 0)
+    post<proof>(r == 2)
+= {
+    c: counter = ();
+    c.reset();
+    c.bump();
+    c.bump();
+    r = c.get();
+    return;
+}
+
+main: () = std::cout << pair_up() << "\n";

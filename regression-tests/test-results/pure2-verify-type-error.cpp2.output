@@ -1,0 +1,4 @@
+pure2-verify-type-error.cpp2...
+pure2-verify-type-error.cpp2(26,18): error: -verify can't check '.hidden' on sealed here yet, so this function is not verified
+pure2-verify-type-error.cpp2(13,12): error: -verify can't check 'items' passed to be changed while another argument of 'counter::add' refers to it yet, so this function is not verified
+

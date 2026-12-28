@@ -1,0 +1,4 @@
+pure2-verify-reader-broken.cpp2...
+pure2-verify-reader-broken.cpp2(77,30): error: a precondition of 'reader::read_array' might not hold here (see the precondition at line 32)
+
+exit 1

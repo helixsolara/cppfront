@@ -1,0 +1,11 @@
+json_kind: @enum type = { null_value; boolean; array; }
+
+is_leaf: (k: json_kind) -> bool
+    post<proof>(is_leaf(k) == (k != json_kind::array))
+== k == json_kind::null_value || k == json_kind::boolean;
+
+fresh: () -> (k: json_kind = ())
+    post<proof>(k == json_kind::null_value)
+= { return; }
+
+main: () = std::cout << is_leaf(json_kind::boolean) << "\n";

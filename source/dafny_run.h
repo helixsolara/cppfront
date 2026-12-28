@@ -299,6 +299,9 @@ inline auto verify(
             else if (message.starts_with("a precondition for this call")) {
                 message = m->what;
             }
+            else if (message.starts_with("value does not satisfy the subset constraints")) {
+                message = m->what;
+            }
             else if (message.starts_with("index out of range")) {
                 message = m->what;
             }

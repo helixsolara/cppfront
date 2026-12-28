@@ -33,7 +33,7 @@ count: (n: i32) -> (i: i32 = 0)
 
 ## What is supported
 
-- Namespace-scope functions, without templates, overloads or `throws`, with a body in braces or `= expression;`.
+- Namespace-scope functions and [members of types](#types), without templates, overloads or `throws`, with a body in braces or `= expression;`.
 - `bool`, `char`, `i8` to `i64`, `u8` to `u64`, `int`, `uint`, `short`, `ushort`, `longlong`, `ulonglong`, `std::size_t` and the `std::int8_t` to `std::uint64_t` aliases. Not `long`, whose size differs between platforms.
 - The [library types](#library-types) below.
 - Namespace constants of those integer types, `char` or `bool`, written `name: type == value;`.
@@ -74,6 +74,33 @@ So that what a proof says of a value stays true:
 - `x >> n` and `x << n`, with `n` a literal smaller than the width, are a division and a multiplication; a left shift must be proved not to lose bits.
 - `x & mask`, with a literal mask of all ones below some bit, is a remainder.
 - Anything else is only known to be in range.
+
+## Types
+
+Verified code can use `@enum` types and types of its own with data members and member functions. A type opts in with an `invariant<proof>` or a proof contract in any member; then all its members are verified. A value is just its data members, so there are no references to reason about.
+
+```cpp2
+cursor: type = {
+    at:   i32 = 0;
+    size: i32 = 0;
+
+    invariant<proof>(0 <= at && at <= size);
+
+    public step: (inout this)
+        post<proof>(true)
+    = {
+        if at < size {
+            at++;
+        }
+    }
+}
+```
+
+- **The invariant** holds for every value of the type. It is proved when one is made, when a member that changes `this` returns, and when `this` is passed on; a member can break it in between. A type with an invariant has no `public` data.
+- **Members** take `this` or `inout this`, or are static. A `==` member can be called in expressions and contracts. Any other call of a member is a whole statement, or the whole of an initializer, assignment or `return`.
+- **Constructors:** one `operator=: (out this, ...)` whose body only assigns data members, and `(out this, that) = { }`.
+- **In a loop** of a member that changes `this`, the invariant isn't known unless the loop says it, and a loop invariant can't use `x$`: keep a value on entry in a `ghost` local.
+- **Not yet:** bases, templates, nested types, metafunctions other than `@enum`, ghost data members, comparing values of a type, and passing `this` on.
 
 ## Pure functions
 

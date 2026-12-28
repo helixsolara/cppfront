@@ -1,0 +1,4 @@
+pure2-verify-reader.cpp2... ok (all Cpp2, passes safety checks)
+
+   verified with Dafny 4.11.0: parses, reader::operator=, reader::skip_space, reader::read_array, reader::read_value
+exit 0

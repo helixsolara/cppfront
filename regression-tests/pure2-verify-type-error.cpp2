@@ -1,0 +1,29 @@
+counter: type = {
+    public value: i32 = 0;
+
+    public add: (inout this, amount: std::vector<i32>)
+        post<proof>(true)
+    = { }
+
+    public items: std::vector<i32> = ();
+
+    public own: (inout this)
+        post<proof>(true)
+    = {
+        add(items);
+    }
+}
+
+sealed: type = {
+    hidden: i32 = 0;
+
+    public touch: (this)
+        post<proof>(true)
+    = { }
+}
+
+peeks: (s: sealed)
+    post<proof>(s.hidden == 0)
+= { }
+
+main: () = { }

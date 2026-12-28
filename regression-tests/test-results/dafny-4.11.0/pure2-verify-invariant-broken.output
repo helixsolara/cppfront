@@ -1,0 +1,5 @@
+pure2-verify-invariant-broken.cpp2...
+pure2-verify-invariant-broken.cpp2(7,12): error: the invariant of cursor might not hold here
+pure2-verify-invariant-broken.cpp2(17,15): error: the invariant of cursor might not hold at this call
+
+exit 1
