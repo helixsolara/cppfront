@@ -1,0 +1,18 @@
+app: namespace =
+{
+    limit: i32 == 10;
+
+    checker: type = {
+        at: i32 = 0;
+
+        invariant<proof>(0 <= at && at <= limit);
+
+        public next: (inout this)
+            post<proof>(true)
+        = {
+            at++;
+        }
+    }
+}
+
+main: () = { }

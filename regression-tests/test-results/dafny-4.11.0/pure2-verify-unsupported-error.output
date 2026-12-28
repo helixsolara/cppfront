@@ -1,6 +1,6 @@
 pure2-verify-unsupported-error.cpp2...
 pure2-verify-unsupported-error.cpp2(3,8): error: -verify can't check the type 'std::map<i32,i32>' yet, so this function is not verified
-pure2-verify-unsupported-error.cpp2(5,12): error: -verify can't check the type 'double' yet, so this function is not verified
+pure2-verify-unsupported-error.cpp2(5,12): error: -verify can't check the type 'float' yet, so this function is not verified
 pure2-verify-unsupported-error.cpp2(17,1): error: -verify can't check the overloaded function 'twice' yet, so this function is not verified
 pure2-verify-unsupported-error.cpp2(20,1): error: -verify can't check a type with a metafunction other than '@enum' yet, so this function is not verified
 pure2-verify-unsupported-error.cpp2(7,46): error: -verify can't check a call of the unverified function 'helper' yet, so this function is not verified
