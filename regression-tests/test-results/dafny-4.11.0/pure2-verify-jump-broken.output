@@ -1,0 +1,4 @@
+pure2-verify-jump-broken.cpp2...
+pure2-verify-jump-broken.cpp2(7,9): error: loop invariant: this invariant could not be proved to be maintained by the loop
+
+exit 1

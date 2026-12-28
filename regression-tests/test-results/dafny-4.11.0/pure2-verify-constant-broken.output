@@ -1,0 +1,4 @@
+pure2-verify-constant-broken.cpp2...
+pure2-verify-constant-broken.cpp2(8,5): error: a postcondition could not be proved on this return path (see the postcondition at line 5)
+
+exit 1

@@ -36,9 +36,10 @@ count: (n: i32) -> (i: i32 = 0)
 - Namespace-scope functions, without templates, overloads or `throws`, with a body in braces or `= expression;`.
 - `bool`, `char`, `i8` to `i64`, `u8` to `u64`, `int`, `uint`, `short`, `ushort`, `longlong`, `ulonglong`, `std::size_t` and the `std::int8_t` to `std::uint64_t` aliases. Not `long`, whose size differs between platforms.
 - The [library types](#library-types) below.
+- Namespace constants of those integer types, `char` or `bool`, written `name: type == value;`.
 - `in`, `inout` and `out` parameters, and at most one return value, named or not.
-- Local variables; `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `++`, `--`; `if`; `while` with `next`; `return`; `assert`.
-- The operators `+ - * / %`, `! && ||` and the comparisons, and `old(e)` or `e$` in a `post`.
+- Local variables; `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `++`, `--`; `if`; `while` with `next`, and `break` and `continue` without a label; `return`; `assert`.
+- The operators `+ - * / %`, `! && ||` and the comparisons, `old(e)` or `e$` in a `post`, the [bit operations](#bit-operations) and `cpp2::unchecked_narrow` to an unsigned type.
 - Calls of verified or `trusted` functions of the same file. A call of a function that isn't `==` is a whole statement, or the whole of an initializer, assignment or `return`.
 
 Anything else in a function that opts in is an error. Nothing is ever skipped silently.
@@ -65,6 +66,14 @@ So that what a proof says of a value stays true:
 - A view can be an `in` parameter or a local made from another view or a literal. It can't be a result, sit inside a vector, optional or expected, or be made from a local `std::string`. A `std::string` can be passed where an `in` view is wanted.
 - A variable passed `inout` or `out` can't also appear in an argument that is passed by reference or viewed.
 - `push_back` and `+=` are only for code that runs, not ghost code or `==` functions.
+
+## Bit operations
+
+`& | ^ << >>` and the postfix `~` work on unsigned values of 32 or 64 bits. The verifier reasons about numbers, not bits, so what is known of the result depends on the right side:
+
+- `x >> n` and `x << n`, with `n` a literal smaller than the width, are a division and a multiplication; a left shift must be proved not to lose bits.
+- `x & mask`, with a literal mask of all ones below some bit, is a remainder.
+- Anything else is only known to be in range.
 
 ## Pure functions
 

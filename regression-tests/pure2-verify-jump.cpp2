@@ -1,0 +1,33 @@
+count_odd: (n: i32) -> (r: i32 = 0)
+    pre<proof>(0 <= n <= 100)
+    post<proof>(0 <= r <= n)
+= {
+    i: i32 = 0;
+    while i < n next i++
+        invariant<proof>(0 <= i <= n && 0 <= r <= i)
+    {
+        if i % 2 == 0 {
+            continue;
+        }
+        r++;
+    }
+    return;
+}
+
+find_first: (limit: i32) -> (r: i32 = 0)
+    pre<proof>(limit > 3)
+    post<proof>(r == 3)
+= {
+    while true
+        invariant<proof>(0 <= r <= 3 && limit > 3)
+        decreases(limit - r)
+    {
+        if r == 3 {
+            break;
+        }
+        r++;
+    }
+    return;
+}
+
+main: () = std::cout << count_odd(10) << " " << find_first(9) << "\n";

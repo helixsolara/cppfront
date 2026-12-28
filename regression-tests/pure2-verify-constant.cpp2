@@ -1,0 +1,12 @@
+limit: std::size_t == 128u;
+twice_limit: std::size_t == limit * 2u;
+
+deeper: (depth: std::size_t) -> (r: std::size_t = 0)
+    pre<proof>(depth < limit)
+    post<proof>(r <= limit && r < twice_limit)
+= {
+    r = depth + 1u;
+    return;
+}
+
+main: () = std::cout << deeper(3) << "\n";

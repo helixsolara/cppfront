@@ -1,0 +1,22 @@
+low: (x: u32) -> u32
+    post<proof>(low(x) < 16u)
+== x & 0x0Fu;
+
+high: (x: u32) -> u32
+    post<proof>(high(x) < 0x1000'0000u)
+== x >> 4u;
+
+join: (a: u32) -> u32
+    pre<proof>(a < 16u)
+    post<proof>(join(a) == a * 16u)
+== a << 4u;
+
+narrow: (code: u32) -> u8
+    post<proof>(code >= 256u || narrow(code) == code)
+== cpp2::unchecked_narrow<u8>(code);
+
+mixed: (a: u32, b: u32) -> u32
+    post<proof>(true)
+== (a | b) ^ (a & b) | a~;
+
+main: () = std::cout << low(0x35u) << " " << high(0x35u) << " " << join(3u) << "\n";

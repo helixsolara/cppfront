@@ -1,0 +1,9 @@
+lose: (x: u32) -> u32
+    post<proof>(true)
+== x << 4u;
+
+small: (x: u32) -> u32
+    post<proof>(small(x) < 8u)
+== x & 0x0Fu;
+
+main: () = { }

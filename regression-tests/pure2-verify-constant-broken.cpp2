@@ -1,0 +1,11 @@
+limit: std::size_t == 128u;
+
+deeper: (depth: std::size_t) -> (r: std::size_t = 0)
+    pre<proof>(depth <= limit)
+    post<proof>(r <= limit)
+= {
+    r = depth + 1u;
+    return;
+}
+
+main: () = { }

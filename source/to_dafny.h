@@ -468,6 +468,17 @@ inline auto prelude()
 }
 
 
+//  Whether a part of the parse tree has a 'continue'
+struct continue_finder
+{
+    bool found = false;
+
+    auto start(token const& t, int) -> void { found = found || t == "continue"; }
+    auto start(auto const&, int) -> void { }
+    auto end  (auto const&, int) -> void { }
+};
+
+
 //-----------------------------------------------------------------------
 //
 //  translator
@@ -512,6 +523,10 @@ class translator
     int                                      indent  = 0;
     int                                      temps   = 0;
 
+    //  For each loop being written, what 'continue' is: its own, or leaving
+    //  the block before 'next'
+    std::vector<std::string>                 loops;
+
     //  Whether what is being written exists for the proof only, where a
     //  method can't be called
     bool                                     ghost_context = false;
@@ -523,6 +538,12 @@ class translator
     //  '==' functions not yet translated, and everything to translate: a
     //  '==' function is proved as soon as verified code calls it
     std::map<std::string, declaration_node const*>      pure_declarations;
+
+    //  Namespace '==' objects: those not yet used, those translated, and
+    //  their Dafny text, written after the functions
+    std::map<std::string, declaration_node const*>      constant_declarations;
+    std::map<std::string, variable>                     constants;
+    std::vector<std::pair<source_position, code>>       constant_text;
     std::vector<std::pair<std::string, bool>>           to_write;
     std::map<std::string, int>                          defined;
 
@@ -723,6 +744,82 @@ class translator
         return { code{std::to_string(number)}, t, true };
     }
 
+    //  The value of a non-negative literal, if that is what this is
+    static auto literal_value(value const& v)
+        -> std::optional<unsigned long long>
+    {
+        auto const& t = v.text.text;
+        if (
+            !v.is_non_negative_literal
+            || t.empty()
+            || t.find_first_not_of("0123456789") != t.npos
+            )
+        {
+            return {};
+        }
+        return std::strtoull(t.c_str(), nullptr, 10);
+    }
+
+    static auto power_of_two(int n)
+        -> std::string
+    {
+        return n >= 64 ? "0x1_0000_0000_0000_0000" : std::to_string(1ULL << n);
+    }
+
+    //  '&', '|', '^', '<<' and '>>', on unsigned values of 32 or 64 bits.
+    //  A literal mask or shift count makes it arithmetic; otherwise only the
+    //  result's range is known
+    auto bit_operation(std::string const& op, value a, value b, source_position pos)
+        -> value
+    {
+        auto const shift = op == "<<" || op == ">>";
+        auto const t     = shift ? promoted(a.type) : common_type(a.type, b.type);
+        if (t.is_signed || a.type.is_bool || b.type.is_bool) {
+            refuse(pos, "'" + op + "' on anything but unsigned values of 32 or 64 bits");
+            return { "0", t };
+        }
+        auto const left = converted(a, t, pos);
+
+        if (shift)
+        {
+            auto const count = literal_value(b);
+            if (!count || *count >= static_cast<unsigned long long>(t.bits)) {
+                refuse(pos, "a shift by anything but a literal smaller than the width");
+                return { "0", t };
+            }
+            auto const power = power_of_two(static_cast<int>(*count));
+            if (op == ">>") {
+                auto ret = code{"(("};
+                ret += left;
+                ret += ") / " + power + ")";
+                return { ret, t };
+            }
+            auto ret = code{"Mul'" + t.suffix()};
+            ret.mark_here(pos, "the shift might lose bits");
+            ret += "(";
+            ret += left;
+            ret += ", " + power + ")";
+            return { ret, t };
+        }
+
+        if (op == "&")
+        {
+            if (auto const mask = literal_value(b); mask && (*mask & (*mask + 1)) == 0 && *mask < ~0ULL) {
+                auto ret = code{"(("};
+                ret += left;
+                ret += ") % " + std::to_string(*mask + 1) + ")";
+                return { ret, t };
+            }
+        }
+
+        auto ret = code{std::string{op == "&" ? "And'" : op == "|" ? "Or'" : "Xor'"} + t.suffix() + "("};
+        ret += left;
+        ret += ", ";
+        ret += converted(b, t, pos);
+        ret += ")";
+        return { ret, t };
+    }
+
     auto operation(
         std::string const& op,
         value              a,
@@ -776,6 +873,10 @@ class translator
         if (a.type.is_bool || b.type.is_bool) {
             refuse(pos, "'" + op + "' on a bool");
             return { "false", bool_type };
+        }
+
+        if (op == "&" || op == "|" || op == "^" || op == "<<" || op == ">>") {
+            return bit_operation(op, a, b, pos);
         }
 
         auto const t = common_type(a.type, b.type);
@@ -911,7 +1012,18 @@ class translator
         while (next < n.ops.size())
         {
             auto const& op = n.ops[next];
-            if (op.op->type() == lexeme::LeftBracket) {
+            if (op.op->type() == lexeme::Tilde) {
+                auto const t = promoted(ret.type);
+                if (!ret.type.is_integer() || t.is_signed) {
+                    refuse(op.op->position(), "'~' on anything but unsigned values of 32 or 64 bits");
+                }
+                auto c = code{"(" + power_of_two(t.bits) + " - 1 - "};
+                c += converted(ret, t, op.op->position());
+                c += ")";
+                ret = { c, t };
+                ++next;
+            }
+            else if (op.op->type() == lexeme::LeftBracket) {
                 ret = index(ret, *op.expr_list, op.op->position(), s);
                 ++next;
             }
@@ -1039,7 +1151,8 @@ class translator
             || name == "cpp2::exists"
             || name == "std::string"
             || name == "std::unexpected"
-            || name.starts_with("std::bit_cast<");
+            || name.starts_with("std::bit_cast<")
+            || name.starts_with("cpp2::unchecked_narrow<");
     }
 
     auto library_call(std::string const& name, postfix_expression_node const& n, state s)
@@ -1053,6 +1166,19 @@ class translator
         }
         auto const v = expression(*args.front().expr, s);
 
+        //  The value modulo the width, which is what C++ does
+        if (name.starts_with("cpp2::unchecked_narrow<") && name.ends_with(">"))
+        {
+            auto const to = to_type(name.substr(23, name.size() - 24));
+            if (!to || !to->is_integer() || to->is_signed || !v.type.is_integer()) {
+                refuse(pos, "'" + name + "' of " + v.type.cpp2_name());
+                return { "0", i32_type };
+            }
+            auto ret = code{"(("};
+            ret += v.text;
+            ret += ") % " + power_of_two(to->bits) + ")";
+            return { ret, *to };
+        }
         if (name == "std::string") {
             if (v.type.kind == kind_of::view) {
                 return { v.text, string_type };
@@ -1073,6 +1199,47 @@ class translator
         }
         refuse(pos, "'" + name + "' of " + v.type.cpp2_name());
         return { "0", i32_type };
+    }
+
+    //  The namespace constant a name means, translating it the first time
+    auto find_constant(std::string const& name)
+        -> variable const*
+    {
+        if (auto c = constants.find(name); c != constants.end()) {
+            return &c->second;
+        }
+        auto const declared = constant_declarations.find(name);
+        if (declared == constant_declarations.end()) {
+            return {};
+        }
+        auto const& d = *declared->second;
+        constant_declarations.erase(declared);      //  so it can't name itself
+
+        auto const& alias   = *std::get<declaration_node::an_alias>(d.type);
+        auto const  written = alias.type_id ? alias.type_id->to_string() : std::string{"_"};
+        auto        type    = to_type(written);
+        if (written != "_" && (!type || !type->is_scalar()))
+        {
+            refuse(d.position(), "the constant '" + name + "'");
+            return {};
+        }
+
+        //  Its value is read where no local or parameter is in sight
+        auto const locals = std::exchange(scopes, {});
+        auto const v = expression(
+            *std::get<alias_node::an_object>(alias.initializer),
+            state::now
+        );
+        scopes = locals;
+        if (written == "_") {
+            type = v.type;
+        }
+
+        auto const dafny = to_dafny_name(name);
+        auto text = code{"const " + dafny + ": " + type->name() + " := "};
+        text += converted(v, *type, d.position());
+        constant_text.push_back({ d.position(), text });
+        return &(constants[name] = variable{ dafny, *type });
     }
 
     //  The function a name calls, translating a '==' function it first names
@@ -1307,6 +1474,9 @@ class translator
             }
             auto const v = lookup(name);
             if (!v) {
+                if (auto const c = find_constant(name)) {
+                    return { code{c->name}, c->type };
+                }
                 refuse(n.position(), "'" + name + "', which is not a parameter or local of this function,");
                 return { "0", i32_type };
             }
@@ -1916,12 +2086,30 @@ class translator
         }
         --indent;
         write("{");
-        block(*n.statements);
-        if (n.next_expression) {
-            //  'break' and 'continue' are refused, so 'next' simply ends the body
+        auto continues = continue_finder{};
+        n.statements->visit(continues, 0);
+        if (n.next_expression && continues.found)
+        {
+            //  The body is a block that 'continue' leaves, so 'next' still runs
+            auto const label = "body'" + std::to_string(++temps);
             ++indent;
+            write("label " + label + ": {");
+            loops.push_back("break " + label + ";");
+            block(*n.statements);
+            loops.pop_back();
+            write("}");
             simple_statement(*n.next_expression);
             --indent;
+        }
+        else {
+            loops.push_back("continue;");
+            block(*n.statements);
+            loops.pop_back();
+            if (n.next_expression) {
+                ++indent;
+                simple_statement(*n.next_expression);
+                --indent;
+            }
         }
         write("}");
     }
@@ -1963,6 +2151,18 @@ class translator
             return_statement(*std::get<statement_node::return_>(n.statement));
         break;case statement_node::iteration:
             iteration(*std::get<statement_node::iteration>(n.statement));
+        break;case statement_node::jump: {
+            auto const& j = *std::get<statement_node::jump>(n.statement);
+            if (j.label || loops.empty()) {
+                refuse(n.position(), j.label ? "a labeled jump" : "this jump");
+            }
+            else if (*j.keyword == "break") {
+                write(n.position(), "break;");
+            }
+            else {
+                write(n.position(), loops.back());
+            }
+        }
         break;case statement_node::contract: {
             auto const& c = *std::get<statement_node::contract>(n.statement);
             write(c.position(), condition(c, "assert", state::now) + ";", note_of(c));
@@ -2380,6 +2580,10 @@ public:
 
         //  First the signatures, so that a call can be written before or
         //  after its callee
+        for (auto const d : found.constants) {
+            constant_declarations[full_name(*d, "::")] = d;
+        }
+
         auto const chosen = [](auto const& c) {
             return c.proves || c.decl->is_trusted || c.decl->is_ghost;
         };
@@ -2415,6 +2619,9 @@ public:
             auto const [name, is_trusted] = to_write[i];
             write_function(functions.at(name), is_trusted);
         }
+        for (auto const& [pos, text] : constant_text) {
+            write(pos, text);
+        }
         indent = 0;
         write("}");
 
@@ -2422,7 +2629,7 @@ public:
         //  the solver's work changes with what it is given
         auto const program = std::string_view{out.text}.substr(import_at);
         auto uses_models = false;
-        for (auto const name : { "char'", "Char'", "Str'", "View'", "Vec'", "Opt'", "Exp'" }) {
+        for (auto const name : { "char'", "Char'", "Str'", "View'", "Vec'", "Opt'", "Exp'", "And'", "Or'U", "Xor'" }) {
             uses_models = uses_models || program.find(name) != program.npos;
         }
         if (uses_models)
