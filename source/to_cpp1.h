@@ -2590,13 +2590,9 @@ public:
         //  Code that is erased is never emitted, so a ghost name that reaches
         //  here is used at run time
         if (
-            auto found = sema.get_declaration_of(*n.identifier, true);
             !is_qualified
             && !is_class_member_access
-            && found
-            && found->declaration
-            && found->declaration->is_ghost
-            && found->declaration->name() != n.identifier
+            && sema.is_ghost_name(*n.identifier, current_function_decl())
             )
         {
             errors.emplace_back(
@@ -2690,6 +2686,9 @@ public:
 
         assert(n.identifier);
         emit(*n.identifier, is_qualified);  // inform the identifier if we know this is qualified
+        if (sema.ghost_suffixed_names.contains(&n)) {
+            printer.print_cpp2("_cpp2_ghost", n.position());
+        }
 
         if (n.open_angle != source_position{}) {
             printer.print_cpp2("<", n.open_angle);
@@ -4327,6 +4326,9 @@ public:
                 auto local_args = text_chunks_with_parens_position{{}, i->op->position(), i->op_close->position()};
 
                 assert (i->expr_list);
+                if (has_ghost_argument(*i->expr_list)) {
+                    name_ghost_callee(n, *i);
+                }
                 if (!i->expr_list->expressions.empty()) {
                     local_args.text_chunks = print_to_text_chunks(*i->expr_list);
                 }
@@ -5265,6 +5267,9 @@ public:
 
         auto first = true;
         for (auto const& x : n.expressions) {
+            if (x.is_ghost) {
+                continue;
+            }
             if (!first) {
                 printer.print_cpp2(", ", n.position());
             }
@@ -5277,6 +5282,62 @@ public:
         }
         //  We want to consume only one of these
         consumed_expression_list_parens();
+    }
+
+    static auto has_ghost_argument(expression_list_node const& n)
+        -> bool
+    {
+        return std::ranges::any_of(n.expressions, [](auto const& x) { return x.is_ghost; });
+    }
+
+    //  A call with ghost arguments names the function it must reach, whose
+    //  C++ name says it has ghost parameters
+    auto name_ghost_callee(
+        postfix_expression_node const&       n,
+        postfix_expression_node::term const& call
+    )
+        -> void
+    {
+        require_proof(current_function_decl(), call.op->position(), "a ghost argument");
+
+        if (
+            &call == &n.ops.front()
+            && n.expr->expr.index() == primary_expression_node::id_expression
+            )
+        {
+            auto const& id = *std::get<primary_expression_node::id_expression>(n.expr->expr);
+            if (id.id.index() == id_expression_node::unqualified) {
+                sema.ghost_suffixed_names.insert(
+                    std::get<id_expression_node::unqualified>(id.id).get()
+                );
+                return;
+            }
+        }
+        errors.emplace_back(
+            call.op->position(),
+            "a ghost argument is passed only to a function called by its name"
+        );
+    }
+
+    auto current_function_decl()
+        -> declaration_node const*
+    {
+        return current_functions.empty() ? nullptr : current_functions.back().decl;
+    }
+
+    auto require_proof(
+        declaration_node const* function,
+        source_position         pos,
+        std::string const&      what
+    )
+        -> void
+    {
+        if (!sema.proves(function)) {
+            errors.emplace_back(
+                pos,
+                what + " is allowed only in a function that opts in to verification"
+            );
+        }
     }
 
     //  (So print_to_string can print one argument)
@@ -5468,6 +5529,11 @@ public:
         -> void
     {   STACKINSTR
         if (!sema.check(n)) {
+            return;
+        }
+
+        if (sema.is_ghost_statement(n, current_function_decl())) {
+            require_proof(current_function_decl(), n.position(), "ghost code");
             return;
         }
 
@@ -5962,12 +6028,16 @@ public:
             if (
                 !first
                 && !is_returns
+                && !x->declaration->is_ghost
                 )
             {
                 printer.print_cpp2( ", ", prev_pos );
             }
             prev_pos = x->position();
             assert(x);
+            if (x->declaration->is_ghost) {
+                continue;
+            }
             emit(*x, is_returns, is_template_parameter);
             if (!x->declaration->has_name("this")) {
                 first = false;
@@ -6021,6 +6091,25 @@ public:
             || (n.is_proof() && *n.kind != "pre")
             )
         {
+            return;
+        }
+
+        //  A precondition about ghost code can't be checked at run time, so
+        //  only a function that just verified code can call may have one
+        if (sema.names_ghost(n, current_function_decl()))
+        {
+            auto const function = current_function_decl();
+            if (
+                !n.is_proof()
+                || !function
+                || !cpp2::sema::has_ghost_parameter(*function)
+                )
+            {
+                errors.emplace_back(
+                    n.position(),
+                    "a contract that names ghost code is 'pre<proof>' on a function with a ghost parameter"
+                );
+            }
             return;
         }
 
@@ -6833,6 +6922,14 @@ public:
         -> void
     {   STACKINSTR
         if (n.is_ghost) {
+            if (
+                n.is_object()
+                && n.parent_declaration
+                && n.parent_declaration->is_function()
+                )
+            {
+                require_proof(n.parent_declaration, n.position(), "a ghost local");
+            }
             sema.check(n);
             return;
         }
@@ -7985,6 +8082,9 @@ public:
                     }
 
                     emit( *n.name() );
+                    if (cpp2::sema::has_ghost_parameter(n)) {
+                        printer.print_cpp2( "_cpp2_ghost", n.position() );
+                    }
                     emit( *func, is_main, false, suffix1, generating_postfix_inc_dec_from != nullptr );
                     printer.print_cpp2( suffix2, n.position() );
 

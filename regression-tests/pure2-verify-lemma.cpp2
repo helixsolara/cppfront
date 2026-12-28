@@ -1,0 +1,41 @@
+sum: (n: i32) -> i64
+    pre<proof>(0 <= n <= 1000)
+    post<proof>(0 <= sum(n) <= 1000 * n)
+    decreases(n)
+== {
+    if n == 0 {
+        return 0;
+    }
+    return n + sum(n - 1);
+}
+
+ghost tri: (n: i32) -> i64
+    pre<proof>(0 <= n <= 1000)
+== n * (n + 1) / 2;
+
+trusted ghost halves: (x: i32)
+    pre<proof>(x >= 0)
+    post<proof>(x / 2 <= x)
+= { }
+
+ghost sum_is_tri: (n: i32)
+    pre<proof>(0 <= n <= 1000)
+    post<proof>(sum(n) == tri(n))
+    decreases(n)
+= {
+    if n > 0 {
+        sum_is_tri(n - 1);
+    }
+}
+
+total: (n: i32) -> (r: i64 = 0)
+    pre<proof>(0 <= n <= 1000)
+    post<proof>(r == tri(n))
+= {
+    sum_is_tri(n);
+    halves(n);
+    r = sum(n);
+    return;
+}
+
+main: () = std::cout << total(10) << "\n";

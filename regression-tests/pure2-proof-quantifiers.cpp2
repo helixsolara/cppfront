@@ -1,0 +1,12 @@
+all_below: (n: int) -> bool
+    post<proof>(cpp2::forall(0, n, :(i) = i < n$))
+= n >= 0;
+
+main: () = {
+    count: int = 5;
+    assert(cpp2::forall(0, count, :(i) = i < count$), "every index is below the count");
+    std::cout << cpp2::forall(0, count, :(i) = i < 3) << " ";
+    std::cout << cpp2::exists(0, count, :(i) = i == 3) << " ";
+    std::cout << cpp2::exists(3, 3, :(i) = i == 3) << " ";
+    std::cout << all_below(count) << "\n";
+}

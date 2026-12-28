@@ -1,0 +1,14 @@
+square: (i: i32) -> i64
+    pre<proof>(0 <= i <= 1000)
+== i * i;
+
+false_forall: (n: i32)
+    pre<proof>(0 <= n <= 1000)
+    post<proof>(cpp2::forall(0, n, :(i) = square(i) < 100))
+= { }
+
+no_trigger: (n: i32)
+    post<proof>(cpp2::forall(0, n, :(i) = i >= 0))
+= { }
+
+main: () = { }

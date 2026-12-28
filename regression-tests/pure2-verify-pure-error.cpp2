@@ -1,0 +1,28 @@
+looping: (x: i32) -> i32
+    post<proof>(true)
+== {
+    while x > 0 { }
+    return x;
+}
+
+changing: (inout x: i32) -> i32
+    post<proof>(true)
+== x;
+
+recursing: (x: i32) -> bool
+    post(recursing(x))
+== true;
+
+pathless: (x: i32) -> i32
+    post<proof>(true)
+== {
+    if x > 0 {
+        return x;
+    }
+}
+
+use: (x: i32)
+    post<proof>(true)
+= { }
+
+main: () = { }

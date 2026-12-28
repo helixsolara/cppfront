@@ -11,7 +11,7 @@ trusted clamp: (x: int) -> int
     return x;
 }
 
-trusted ghost model: (x: int) -> int = x;
+trusted ghost model: (x: int) -> int == x;
 
 run: (x: int) -> int
     pre<proof>(x >= 0, "x is not negative")

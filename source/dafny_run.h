@@ -142,12 +142,16 @@ inline auto find_dafny(std::string const& given)
 //-----------------------------------------------------------------------
 //  Where in the Cpp2 the Dafny at (line, col) came from
 //
-inline auto find_mark(std::vector<mark> const& marks, int line, int col)
+//  A call's mark says something only of an error about the call
+inline auto find_mark(std::vector<mark> const& marks, int line, int col, bool about_a_call)
     -> mark const*
 {
     //  The marks are in order, so this is the last one at or before the place
     auto ret = static_cast<mark const*>(nullptr);
     for (auto const& m : marks) {
+        if (!about_a_call && !m.callee.empty()) {
+            continue;
+        }
         if (m.line < line || (m.line == line && m.col <= col)) {
             if (!ret || m.line > ret->line || (m.line == ret->line && m.col >= ret->col)) {
                 ret = &m;
@@ -221,6 +225,9 @@ inline auto verify(
     auto const result = run({
         dafny, "verify", dfy_file,
         "--show-snippets", "false",
+        //  Warnings are reported as errors here, so the exit code keeps
+        //  meaning only that Dafny couldn't read the file
+        "--allow-warnings",
         "--error-limit", "0",
         "--resource-limit", std::string{resource_limit},
         "--verification-time-limit", "600"
@@ -247,7 +254,11 @@ inline auto verify(
         if (!d) {
             continue;
         }
-        auto const m   = find_mark(t.marks, d->line, d->col);
+        auto const about_a_call =
+            d->message.find("precondition") != d->message.npos
+            || d->message.starts_with("cannot prove termination")
+            || d->message.starts_with("decreases ");
+        auto const m   = find_mark(t.marks, d->line, d->col, d->kind != "Related location" && about_a_call);
         auto const pos = m ? m->source : nowhere;
 
         if (d->kind == "Related location") {
@@ -263,7 +274,22 @@ inline auto verify(
         if (message.starts_with("Verification out of resource") || message.starts_with("Verification timed out")) {
             message = "couldn't prove this within the verifier's limit, so it is not verified";
         }
-        if (m && !m->what.empty())
+        if (d->kind == "Warning" && message.find("trigger") != message.npos) {
+            message = "this quantifier has no trigger, so the proof would be brittle; "
+                      "make its condition call a function of the bound name";
+        }
+        else if (
+            m && !m->callee.empty()
+            && (message.starts_with("cannot prove termination") || message.starts_with("decreases "))
+            )
+        {
+            message = "the call of '" + m->callee + "' might not end: " + message;
+        }
+        else if (
+            m && !m->what.empty()
+            //  Blamed on the whole of a '==' function's result
+            && !message.starts_with("a postcondition could not be proved")
+            )
         {
             if (message.starts_with("function precondition could not be proved")) {
                 message = m->what;

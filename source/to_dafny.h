@@ -30,6 +30,7 @@ struct mark
     source_position source;
     std::string     what;       //  says what failed there, if it is more
                                 //  telling than Dafny's own message
+    std::string     callee;     //  the function a call there names
 };
 
 struct translation
@@ -134,6 +135,7 @@ struct code
         std::size_t     offset;
         source_position source;
         std::string     what;
+        std::string     callee;
     };
 
     std::string     text;
@@ -143,10 +145,10 @@ struct code
     code(std::string s) : text{std::move(s)} { }
     code(char const* s) : text{s} { }
 
-    auto mark_here(source_position pos, std::string what = {})
+    auto mark_here(source_position pos, std::string what = {}, std::string callee = {})
         -> code&
     {
-        marks.push_back({ text.size(), pos, std::move(what) });
+        marks.push_back({ text.size(), pos, std::move(what), std::move(callee) });
         return *this;
     }
 
@@ -313,6 +315,7 @@ class translator
         bool        writable = false;
         bool        is_inout = false;
         bool        is_out   = false;
+        bool        is_ghost = false;
     };
 
     struct parameter {
@@ -321,8 +324,13 @@ class translator
         passing_style pass;
     };
 
+    //  A '==' function is a Dafny function, a ghost function that isn't one
+    //  is a lemma, and any other function is a method
+    enum class kind : u8 { method, function, lemma };
+
     struct function {
         declaration_node const*  decl = {};
+        kind                     what = kind::method;
         std::string              cpp2_name;
         std::string              name;
         std::vector<parameter>   parameters;
@@ -337,6 +345,20 @@ class translator
     int                                      indent  = 0;
     int                                      temps   = 0;
 
+    //  Whether what is being written exists for the proof only, where a
+    //  method can't be called
+    bool                                     ghost_context = false;
+
+    //  Whether this is the body of a quantifier's lambda, where 'x$' is the
+    //  value now
+    bool                                     in_lambda = false;
+
+    //  '==' functions not yet translated, and everything to translate: a
+    //  '==' function is proved as soon as verified code calls it
+    std::map<std::string, declaration_node const*>      pure_declarations;
+    std::vector<std::pair<std::string, bool>>           to_write;
+    std::map<std::string, int>                          defined;
+
     //  How a name is read: as the value now, or as the value on entry
     enum class state : u8 { now, on_entry };
 
@@ -349,7 +371,7 @@ class translator
     {
         auto const start = indent * 2;
         for (auto const& m : c.marks) {
-            out.marks.push_back({ line, start + unchecked_narrow<int>(m.offset), m.source, m.what });
+            out.marks.push_back({ line, start + unchecked_narrow<int>(m.offset), m.source, m.what, m.callee });
         }
         out.text += std::string(start, ' ') + c.text + "\n";
         ++line;
@@ -540,6 +562,27 @@ class translator
         -> value
     {
         auto ret = expression(*n.expr, s);
+
+        //  Cpp2 reads 'a <= b < c' as both comparisons
+        auto const compares = [](auto const& t) {
+            auto const op = t.op->to_string();
+            return op == "<" || op == "<=" || op == ">" || op == ">=";
+        };
+        if (n.terms.size() > 1 && std::ranges::all_of(n.terms, compares))
+        {
+            auto chain = std::optional<value>{};
+            for (auto const& t : n.terms) {
+                auto const op    = t.op->to_string();
+                auto const right = expression(*t.expr, s);
+                auto const pair  = operation(op, ret, right, t.op->position());
+                chain = chain
+                    ? operation("&&", *chain, pair, t.op->position())
+                    : pair;
+                ret = right;
+            }
+            return *chain;
+        }
+
         for (auto const& t : n.terms) {
             auto const op = t.op->to_string();
             ret = operation(op, ret, expression(*t.expr, s), t.op->position());
@@ -595,13 +638,189 @@ class translator
         //  'x$' and 'old(x)' are the value of 'x' on entry
         if (!n.ops.empty())
         {
+            if (
+                n.ops.size() == 1
+                && n.ops.front().op->type() == lexeme::LeftParen
+                && n.expr->expr.index() == primary_expression_node::id_expression
+                )
+            {
+                return call_in_expression(n, s);
+            }
             if (n.ops.size() != 1 || n.ops.front().op->type() != lexeme::Dollar) {
                 refuse(n.ops.front().op->position(), "a call, member access or subscript inside an expression");
                 return { "0", i32_type };
             }
-            s = state::on_entry;
+            if (!in_lambda) {
+                s = state::on_entry;
+            }
         }
         return expression(*n.expr, s);
+    }
+
+    //  The function a name calls, translating a '==' function it first names
+    auto find_function(std::string const& name)
+        -> function const*
+    {
+        if (lookup(name)) {
+            return {};
+        }
+        if (auto f = functions.find(name); f != functions.end()) {
+            return &f->second;
+        }
+        auto const pure = pure_declarations.find(name);
+        if (pure == pure_declarations.end()) {
+            return {};
+        }
+        auto const decl = pure->second;
+        pure_declarations.erase(pure);
+        return add_function(*decl);
+    }
+
+    auto add_function(declaration_node const& decl)
+        -> function const*
+    {
+        auto f = signature(decl);
+        if (!f) {
+            return {};
+        }
+        if (defined[f->cpp2_name] > 1) {
+            refuse(decl.position(), "the overloaded function '" + f->cpp2_name + "'");
+            return {};
+        }
+        auto const name = f->cpp2_name;
+        to_write.push_back({ name, decl.is_trusted });
+        return &(functions[name] = std::move(*f));
+    }
+
+    //  The arguments of a call, converted to the parameters' types
+    auto check_ghost_argument(expression_list_node::term const& arg, parameter const& p, source_position pos)
+        -> void
+    {
+        if (arg.is_ghost != p.var.is_ghost) {
+            refuse(pos, p.var.is_ghost
+                ? "a ghost parameter's argument that isn't written 'ghost'"
+                : "a 'ghost' argument for a parameter that isn't ghost");
+        }
+    }
+
+    auto call_in_expression(postfix_expression_node const& n, state s)
+        -> value
+    {
+        auto const& op   = n.ops.front();
+        auto const  name = std::get<primary_expression_node::id_expression>(n.expr->expr)->to_string();
+        auto const& args = op.expr_list->expressions;
+
+        if (name == "cpp2::forall" || name == "cpp2::exists") {
+            return quantifier(name == "cpp2::forall", n, s);
+        }
+
+        auto const f = find_function(name);
+        if (!f || f->what != kind::function) {
+            refuse(op.op->position(), "a call, member access or subscript inside an expression");
+            return { "0", i32_type };
+        }
+        if (args.size() != f->parameters.size()) {
+            refuse(op.op->position(), "a call of '" + f->cpp2_name + "' with that number of arguments");
+            return { "0", f->result->var.type };
+        }
+
+        auto ret = code{f->name};
+        ret.mark_here(op.op->position(), "a precondition of '" + f->cpp2_name + "' might not hold here", f->cpp2_name);
+        ret += "(";
+        for (auto i = 0u; i < args.size(); ++i) {
+            auto const& p = f->parameters[i];
+            check_ghost_argument(args[i], p, op.op->position());
+            if (i > 0) {
+                ret += ", ";
+            }
+            ret += converted(expression(*args[i].expr, s), p.var.type, op.op->position());
+        }
+        ret += ")";
+        return { ret, f->result->var.type };
+    }
+
+    //  'cpp2::forall(lo, hi, :(i) = b)', over [lo, hi)
+    auto quantifier(bool for_all, postfix_expression_node const& n, state s)
+        -> value
+    {
+        auto const  pos  = n.ops.front().op->position();
+        auto const& args = n.ops.front().expr_list->expressions;
+        auto const  fail = [&](std::string const& what) {
+            refuse(pos, what);
+            return value{ "false", bool_type };
+        };
+
+        if (args.size() != 3) {
+            return fail("a quantifier without two bounds and a lambda");
+        }
+        auto lo = expression(*args[0].expr, s);
+        auto hi = expression(*args[1].expr, s);
+        if (lo.type.is_bool || hi.type.is_bool) {
+            return fail("a quantifier's bound that isn't an integer");
+        }
+
+        auto const postfix = args[2].expr->expr->expr->get_postfix_expression_node();
+        if (
+            !postfix
+            || !postfix->ops.empty()
+            || postfix->expr->expr.index() != primary_expression_node::declaration
+            )
+        {
+            return fail("a quantifier whose third argument isn't a lambda");
+        }
+        auto const& lambda = *std::get<primary_expression_node::declaration>(postfix->expr->expr);
+        if (
+            !lambda.is_function()
+            || !lambda.initializer
+            || !lambda.initializer->is_expression()
+            )
+        {
+            return fail("a quantifier's lambda that isn't ':(i) = condition'");
+        }
+        auto const& params = std::get<declaration_node::a_function>(lambda.type)->parameters->parameters;
+        if (params.size() != 1 || params.front()->pass != passing_style::in) {
+            return fail("a quantifier's lambda without exactly one 'in' parameter");
+        }
+
+        auto const type = lo.type == hi.type ? lo.type : common_type(lo.type, hi.type);
+        auto const& d   = *params.front()->declaration;
+        auto const name = d.identifier->to_string();
+        auto const written = std::get<declaration_node::an_object>(d.type)->to_string();
+        if (written != "_" && to_int_type(written) != type) {
+            return fail("a quantifier's parameter whose type isn't the bounds' " + type.name());
+        }
+        if (lookup(name)) {
+            return fail("a quantifier's parameter that hides another '" + name + "'");
+        }
+        auto const bound = to_dafny_name(name);
+
+        auto const from = converted(lo, type, pos);
+        auto const to   = converted(hi, type, pos);
+
+        scopes.emplace_back();
+        scopes.back()[name] = { bound, type };
+        auto const was_in_lambda = std::exchange(in_lambda, true);
+        auto const body = expression(
+            *std::get<statement_node::expression>(lambda.initializer->statement)->expr,
+            s
+        );
+        in_lambda = was_in_lambda;
+        scopes.pop_back();
+
+        if (!body.type.is_bool) {
+            return fail("a quantifier's condition that isn't bool");
+        }
+
+        auto ret = code{"("};
+        ret.mark_here(pos, "quantifier");
+        ret += std::string{for_all ? "forall " : "exists "} + bound + ": " + type.name() + " :: ";
+        ret += from;
+        ret += " <= " + bound + " < ";
+        ret += to;
+        ret += for_all ? " ==> " : " && ";
+        ret += body.text;
+        ret += ")";
+        return { ret, bool_type };
     }
 
     auto expression(primary_expression_node const& n, state s)
@@ -761,12 +980,18 @@ class translator
             return {};
         }
         auto const name = std::get<primary_expression_node::id_expression>(p.expr->expr)->to_string();
-        auto const f = functions.find(name);
-        if (f == functions.end() || lookup(name)) {
+        if (name == "cpp2::forall" || name == "cpp2::exists") {
+            return {};
+        }
+        auto const f = find_function(name);
+        if (!f) {
             refuse(p.position(), "a call of the unverified function '" + name + "'");
             return call{ nullptr, nullptr, p.position() };
         }
-        return call{ &f->second, p.ops.front().expr_list.get(), p.ops.front().op->position() };
+        if (f->what == kind::function) {
+            return {};      //  an expression, like any other
+        }
+        return call{ f, p.ops.front().expr_list.get(), p.ops.front().op->position() };
     }
 
     //  Writes the call, putting its result in 'result' if the callee has one
@@ -784,6 +1009,11 @@ class translator
             return;
         }
 
+        if (f.what == kind::method && ghost_context) {
+            refuse(c.position, "a call of '" + f.cpp2_name + "' from ghost code");
+            return;
+        }
+
         auto inputs  = std::vector<code>{};
         auto outputs = std::vector<std::string>{};
 
@@ -792,6 +1022,7 @@ class translator
             auto const& p    = f.parameters[i];
             auto const& arg  = *args[i].expr;
 
+            check_ghost_argument(args[i], p, c.position);
             if (p.pass == passing_style::in) {
                 inputs.push_back(converted(expression(arg, state::now), p.var.type, c.position));
                 continue;
@@ -829,7 +1060,7 @@ class translator
             text += " := ";
         }
         text += f.name;
-        text.mark_here(c.position, "a precondition of '" + f.cpp2_name + "' might not hold here");
+        text.mark_here(c.position, "a precondition of '" + f.cpp2_name + "' might not hold here", f.cpp2_name);
         text += "(";
         for (auto i = 0u; i < inputs.size(); ++i) {
             if (i > 0) {
@@ -871,7 +1102,6 @@ class translator
         if (
             n.type.index() != declaration_node::an_object
             || !n.identifier
-            || n.is_ghost
             )
         {
             refuse(pos, "this local declaration");
@@ -888,6 +1118,12 @@ class translator
         }
 
         auto const dafny = to_dafny_name(name);
+        //  Always written out, since Dafny makes a local ghost by itself
+        //  when its initializer is
+        auto const var = std::string{ n.is_ghost && !is_ghost_function() ? "ghost var " : "var " };
+        auto const was_ghost = ghost_context;
+        ghost_context = ghost_context || n.is_ghost;
+        auto const restore = finally([&]{ ghost_context = was_ghost; });
         if (lookup(name)) {
             refuse(pos, "a local that hides another '" + name + "'");
             return;
@@ -899,8 +1135,8 @@ class translator
                 refuse(pos, "a local without a type or an initializer");
                 return;
             }
-            scopes.back()[name] = { dafny, *type, true };
-            write(pos, "var " + dafny + ": " + type->name() + ";");
+            scopes.back()[name] = { dafny, *type, true, false, false, n.is_ghost };
+            write(pos, var + dafny + ": " + type->name() + ";");
             return;
         }
 
@@ -922,7 +1158,7 @@ class translator
             if (deduced) {
                 type = c->callee->result->var.type;
             }
-            write("var " + dafny + ": " + type->name() + ";");
+            write(var + dafny + ": " + type->name() + ";");
             assign(dafny, *type, e, pos);
         }
         else
@@ -931,9 +1167,9 @@ class translator
             if (deduced) {
                 type = v.type;
             }
-            write(pos, "var " + dafny + ": " + type->name() + " := " + converted(v, *type, pos) + ";");
+            write(pos, var + dafny + ": " + type->name() + " := " + converted(v, *type, pos) + ";");
         }
-        scopes.back()[name] = { dafny, *type, true };
+        scopes.back()[name] = { dafny, *type, true, false, false, n.is_ghost };
     }
 
     //  An assignment, '++', '--' or call written as a statement
@@ -969,6 +1205,12 @@ class translator
             if (auto const c = as_call(*term.expr)) {
                 write_call(*c, {});
             }
+            else {
+                //  What it discards must still hold up
+                auto const v = expression(*term.expr, state::now);
+                auto const name = "ignored'" + std::to_string(++temps);
+                write(pos, "var " + name + " := " + v.text + ";");
+            }
             return;
         }
 
@@ -977,6 +1219,10 @@ class translator
             refuse(pos, "an assignment to anything but a local, 'inout' or 'out' variable");
             return;
         }
+
+        auto const was_ghost = ghost_context;
+        ghost_context = ghost_context || v->is_ghost;
+        auto const restore = finally([&]{ ghost_context = was_ghost; });
 
         if (op == "=") {
             assign(v->name, v->type, *term.expr, term.op->position());
@@ -1133,12 +1379,110 @@ class translator
             iteration(*std::get<statement_node::iteration>(n.statement));
         break;case statement_node::contract: {
             auto const& c = *std::get<statement_node::contract>(n.statement);
-            write(condition(c, "assert", state::now) + ";");
+            write(c.position(), condition(c, "assert", state::now) + ";", note_of(c));
         }
         break;default:
             //  The default is a refusal, never leaving something out
             refuse(n.position(), "this statement");
         }
+    }
+
+
+    //-------------------------------------------------------------------
+    //  The body of a '==' function is one Dafny expression, so only what
+    //  can be written as one is allowed
+    //
+    auto is_ghost_function() const
+        -> bool
+    {
+        return current && current->decl->is_ghost;
+    }
+
+    auto pure_statements(
+        std::vector<statement_node const*> const& list,
+        std::size_t                               from,
+        source_position                           end
+    )
+        -> void
+    {
+        if (from == list.size()) {
+            refuse(end, "a '==' function with a path that doesn't 'return'");
+            return;
+        }
+        auto const& n = *list[from];
+        if (n.parameters) {
+            refuse(n.position(), "a statement with parameters");
+            return;
+        }
+        auto const last = from + 1 == list.size();
+
+        switch (n.statement.index()) {
+        break;case statement_node::declaration:
+            declaration(*std::get<statement_node::declaration>(n.statement));
+            pure_statements(list, from + 1, end);
+        break;case statement_node::contract:
+            statement(n);
+            pure_statements(list, from + 1, end);
+        break;case statement_node::expression: {
+            auto const& e = *std::get<statement_node::expression>(n.statement)->expr->expr;
+            auto const  c = e.terms.empty() ? as_call(*e.expr) : std::nullopt;
+            if (!c || (c->callee && c->callee->what != kind::lemma)) {
+                refuse(n.position(), "this statement in a '==' function");
+                return;
+            }
+            write_call(*c, {});
+            pure_statements(list, from + 1, end);
+        }
+        break;case statement_node::return_: {
+            auto const& r = *std::get<statement_node::return_>(n.statement);
+            if (!r.expression || !last) {
+                refuse(n.position(), r.expression ? "code after 'return'" : "a 'return' without a value");
+                return;
+            }
+            auto const v = expression(*r.expression, state::now);
+            write(n.position(), converted(v, current->result->var.type, n.position()));
+        }
+        break;case statement_node::selection: {
+            auto const& s = *std::get<statement_node::selection>(n.statement);
+            auto const has_else = s.false_branch && s.has_source_false_branch;
+            if (s.is_constexpr || (has_else && !last)) {
+                refuse(n.position(), s.is_constexpr ? "'if constexpr'" : "code after 'if' with 'else' in a '==' function");
+                return;
+            }
+            auto const c = expression(*s.expression, state::now);
+            if (!c.type.is_bool) {
+                refuse(n.position(), "a condition that is not bool");
+            }
+            write(n.position(), "if " + c.text);
+            write("then");
+            pure_block(*s.true_branch);
+            write("else");
+            if (has_else) {
+                pure_block(*s.false_branch);
+            }
+            else {
+                ++indent;
+                pure_statements(list, from + 1, end);
+                --indent;
+            }
+        }
+        break;default:
+            refuse(n.position(), "this statement in a '==' function");
+        }
+    }
+
+    auto pure_block(compound_statement_node const& n)
+        -> void
+    {
+        auto list = std::vector<statement_node const*>{};
+        for (auto const& s : n.statements) {
+            list.push_back(s.get());
+        }
+        scopes.emplace_back();
+        ++indent;
+        pure_statements(list, 0, n.close_brace);
+        --indent;
+        scopes.pop_back();
     }
 
 
@@ -1173,7 +1517,7 @@ class translator
         auto const writable = pass == passing_style::inout || pass == passing_style::out;
         return parameter{
             name,
-            { to_dafny_name(name), *type, writable, pass == passing_style::inout, pass == passing_style::out },
+            { to_dafny_name(name), *type, writable, pass == passing_style::inout, pass == passing_style::out, d.is_ghost },
             pass
         };
     }
@@ -1198,9 +1542,8 @@ class translator
         if (n.template_parameters || n.requires_clause_expression) { refuse(pos, "a template"); }
         if (type.throws)            { refuse(pos, "a 'throws' function"); }
         if (type.coroutine_keyword) { refuse(pos, "a coroutine"); }
-        if (n.is_ghost)             { refuse(pos, "a ghost function"); }
-
         auto f = function{};
+        f.what      = n.is_constexpr ? kind::function : n.is_ghost ? kind::lemma : kind::method;
         f.decl      = &n;
         f.cpp2_name = full_name(n, "::");
         f.name      = to_dafny_name(n.identifier->to_string());
@@ -1217,6 +1560,10 @@ class translator
                 )
             {
                 refuse(p->pos, "a '" + std::string{to_string_view(p->pass)} + "' parameter");
+                continue;
+            }
+            if (f.what == kind::function && p->pass != passing_style::in) {
+                refuse(p->pos, "an 'inout' or 'out' parameter of a '==' function");
                 continue;
             }
             if (auto q = to_parameter(*p, p->pass)) {
@@ -1245,6 +1592,25 @@ class translator
             }
         }
 
+        if (f.what == kind::function)
+        {
+            if (!f.result || !f.result->cpp2_name.empty()) {
+                refuse(pos, "a '==' function without a single unnamed result");
+            }
+            //  A contract that calls the function would recurse when checked
+            //  as the program runs, so it has to be for the proof only
+            for (auto const& c : type.contracts) {
+                auto names = identifier_finder{};
+                c->condition->visit(names, 0);
+                for (auto const t : names.found) {
+                    if (*t == n.identifier->to_string() && *c->kind != "decreases" && !c->is_proof()) {
+                        refuse(c->position(), "a contract that calls its own function and isn't 'proof'");
+                        break;
+                    }
+                }
+            }
+        }
+
         if (failed() != before) {
             return {};
         }
@@ -1260,6 +1626,7 @@ class translator
 
         current = &f;
         temps   = 0;
+        ghost_context = f.what == kind::lemma || n.is_ghost;
         scopes.assign(1, {});
         for (auto const& p : f.parameters) {
             scopes.back()[p.cpp2_name] = p.var;
@@ -1272,7 +1639,7 @@ class translator
         };
         for (auto const& p : f.parameters) {
             if (p.pass == passing_style::in) {
-                add(inputs, p.var.name, p.var.type);
+                add(inputs, (p.var.is_ghost && !n.is_ghost ? "ghost " : "") + p.var.name, p.var.type);
                 continue;
             }
             if (p.pass == passing_style::inout) {
@@ -1284,9 +1651,19 @@ class translator
             add(outputs, f.result->var.name, f.result->var.type);
         }
 
-        auto head = std::string{is_trusted ? "method {:axiom} " : "method "}
-                  + f.name + "(" + inputs + ")";
-        if (!outputs.empty()) {
+        auto keyword = std::string{
+            f.what == kind::lemma ? "lemma"
+            : f.what == kind::method ? "method"
+            : n.is_ghost ? "ghost function" : "function"
+        };
+        if (is_trusted) {
+            keyword += " {:axiom}";
+        }
+        auto head = keyword + " " + f.name + "(" + inputs + ")";
+        if (f.what == kind::function) {
+            head += ": " + f.result->var.type.name();
+        }
+        else if (!outputs.empty()) {
             head += " returns (" + outputs + ")";
         }
         write(pos, head);
@@ -1321,6 +1698,11 @@ class translator
 
         write("{");
         ++indent;
+        if (f.what == kind::function) {
+            write_pure_body(f);
+            out.verified.push_back(f.cpp2_name);
+            return;
+        }
         for (auto const& p : f.parameters) {
             if (p.pass == passing_style::inout) {
                 write(p.var.name + " := " + p.var.name + "'in;");
@@ -1372,6 +1754,32 @@ class translator
         out.verified.push_back(f.cpp2_name);
     }
 
+    //  The '{' is written; this writes the rest
+    auto write_pure_body(function const& f)
+        -> void
+    {
+        auto const& n    = *f.decl;
+        auto const& body = n.initializer;
+        if (body && body->is_compound()) {
+            auto const& block_ = *std::get<statement_node::compound>(body->statement);
+            --indent;
+            pure_block(block_);
+            write(block_.close_brace, "}");
+        }
+        else if (body && body->is_expression()) {
+            auto const v = expression(
+                *std::get<statement_node::expression>(body->statement)->expr,
+                state::now
+            );
+            write(n.equal_sign, converted(v, f.result->var.type, n.equal_sign));
+            --indent;
+            write(n.equal_sign, "}");
+        }
+        else {
+            refuse(n.position(), "this function body");
+        }
+    }
+
 public:
     auto translate(proof_candidates const& found)
         -> translation
@@ -1382,30 +1790,23 @@ public:
 
         //  First the signatures, so that a call can be written before or
         //  after its callee
-        auto to_write = std::vector<std::pair<std::string, bool>>{};
-        auto defined  = std::map<std::string, int>{};
-        for (auto const& [decl, proves] : found.functions) {
-            if (decl->identifier) {
-                ++defined[full_name(*decl, "::")];
+        auto const chosen = [](auto const& c) {
+            return c.proves || c.decl->is_trusted || c.decl->is_ghost;
+        };
+        for (auto const& c : found.functions) {
+            if (!c.decl->identifier) {
+                continue;
+            }
+            ++defined[full_name(*c.decl, "::")];
+            if (!chosen(c) && c.decl->is_constexpr) {
+                pure_declarations[full_name(*c.decl, "::")] = c.decl;
             }
         }
-
-        for (auto const& [decl, proves] : found.functions)
-        {
-            if (!proves && !decl->is_trusted) {
-                continue;
+        for (auto const& c : found.functions) {
+            //  A quantifier's lambda is part of its function
+            if (chosen(c) && c.decl->identifier) {
+                add_function(*c.decl);
             }
-            auto f = signature(*decl);
-            if (!f) {
-                continue;
-            }
-            if (defined[f->cpp2_name] > 1) {
-                refuse(decl->position(), "the overloaded function '" + f->cpp2_name + "'");
-                continue;
-            }
-            auto const name = f->cpp2_name;
-            functions[name] = std::move(*f);
-            to_write.push_back({ name, decl->is_trusted });
         }
 
         std::istringstream in{ prelude() };
@@ -1416,7 +1817,9 @@ public:
         write("module Program {");
         indent = 1;
         write("import opened Cpp2");
-        for (auto const& [name, is_trusted] : to_write) {
+        //  By index, since writing one can name another '==' function
+        for (auto i = std::size_t{0}; i < to_write.size(); ++i) {
+            auto const [name, is_trusted] = to_write[i];
             write_function(functions.at(name), is_trusted);
         }
         indent = 0;

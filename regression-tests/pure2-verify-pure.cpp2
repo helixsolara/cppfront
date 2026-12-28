@@ -1,0 +1,34 @@
+half: (x: i32) -> i32
+    post<proof>(half(x) <= x || x < 0)
+== x / 2;
+
+larger: (a: i32, b: i32) -> i32
+    post<proof>(larger(a, b) >= a && larger(a, b) >= b)
+== {
+    if a > b {
+        return a;
+    }
+    return b;
+}
+
+sum: (n: i32) -> i32
+    pre<proof>(0 <= n <= 1000)
+    post<proof>(0 <= sum(n) <= 1000 * n)
+    decreases(n)
+== {
+    if n == 0 {
+        return 0;
+    }
+    smaller: i32 = sum(n - 1);
+    return n + smaller;
+}
+
+use: (x: i32) -> (r: i32 = 0)
+    pre<proof>(0 <= x <= 1000)
+    post<proof>(r >= 0)
+= {
+    r = larger(half(x), sum(x));
+    return;
+}
+
+main: () = std::cout << use(10) << "\n";

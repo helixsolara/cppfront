@@ -1,4 +1,4 @@
 pure2-proof-ghost-placement-error.cpp2...
-pure2-proof-ghost-placement-error.cpp2(2,11): error: 'ghost' is supported on local and namespace-scope objects and functions only, for now
+pure2-proof-ghost-placement-error.cpp2(2,11): error: 'ghost' is supported on parameters, functions, and local and namespace-scope objects only, for now
 pure2-proof-ghost-placement-error.cpp2(5,9): error: 'trusted' applies to functions only, for now
 

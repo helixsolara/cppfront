@@ -1,0 +1,23 @@
+ghost note: (x: i32) = { }
+
+assigned: (x: i32)
+    post<proof>(true)
+= {
+    ghost g: i32 = x;
+    y: i32 = 0;
+    y = g;
+    if g > 0 { }
+    _ = y;
+}
+
+unverified: (x: i32) = {
+    note(x);
+}
+
+early: (x: i32) -> i32
+    post<proof>(true)
+= model(x);
+
+ghost model: (x: i32) -> i32 == x;
+
+main: () = { }

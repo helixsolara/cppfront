@@ -215,7 +215,12 @@ n: namespace
 
 ## <a id="ghost-trusted"></a> `ghost` and `trusted`
 
-`ghost` marks a local or namespace-scope object or function that exists only for a verifier. It produces no code, and run-time code that names it is an error. Ghost parameters and data members are not supported yet.
+`ghost` marks a parameter, a local or namespace-scope object, or a function that exists only for a verifier. It produces no code, and run-time code that names it is an error. Data members can't be ghost yet.
+
+- A ghost parameter is an `in` parameter of a non-template namespace-scope function. Its argument is written `ghost` too: `add(a, ghost limit, b)`. The function's C++ name ends in `_cpp2_ghost`, so a call that leaves the argument out, which would skip the proof, doesn't compile.
+- Ghost locals, ghost arguments, and assignments to ghost names are allowed only in a function that [opts in to verification](verify.md).
+- A ghost function takes `in` parameters, and either is written `==` or has no result (a lemma).
+- A `pre<proof>` that names something ghost can't be checked as the program runs, so it is allowed only on a function with a ghost parameter.
 
 `trusted` marks a function whose contracts a verifier is to assume without checking its body. The C++ is the same as without it.
 

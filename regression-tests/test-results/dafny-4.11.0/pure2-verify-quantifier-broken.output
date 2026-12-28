@@ -1,0 +1,5 @@
+pure2-verify-quantifier-broken.cpp2...
+pure2-verify-quantifier-broken.cpp2(11,29): error: this quantifier has no trigger, so the proof would be brittle; make its condition call a function of the bound name
+pure2-verify-quantifier-broken.cpp2(7,29): error: a postcondition could not be proved on this return path (see the quantifier at line 7)
+
+exit 1

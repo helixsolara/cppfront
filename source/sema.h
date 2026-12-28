@@ -382,10 +382,29 @@ struct proof_candidates
 };
 
 
+//  The identifiers in a part of the parse tree
+struct identifier_finder
+{
+    std::vector<token const*> found;
+
+    auto start(token const& t, int) -> void {
+        if (t.type() == lexeme::Identifier) {
+            found.push_back(&t);
+        }
+    }
+    auto start(auto const&, int) -> void { }
+    auto end  (auto const&, int) -> void { }
+};
+
+
 class sema
 {
 public:
     proof_candidates candidates;
+
+    //  Ghost code, which the C++ never has (helixsolara/cppfront fork)
+    std::set<std::string, std::less<>>   ghost_function_names;
+    std::set<unqualified_id_node const*> ghost_suffixed_names;
 
     std::vector<error_entry>& errors;
     stable_vector<symbol>     symbols;
@@ -696,6 +715,44 @@ public:
         -> bool
     {
         auto ret = true;
+
+        //  Where a ghost parameter may be (checked here, since a function's
+        //  parameters are emitted more than once)
+        for (auto const& c : candidates.functions) {
+            auto const& function = *c.decl;
+            for (auto const& p : std::get<declaration_node::a_function>(function.type)->parameters->parameters) {
+                if (!p->declaration->is_ghost) {
+                    continue;
+                }
+                if (p->pass != passing_style::in) {
+                    errors.emplace_back(p->position(), "a ghost parameter is an 'in' parameter");
+                    ret = false;
+                }
+                else if (!function.identifier || !function.parent_is_namespace() || function.template_parameters) {
+                    errors.emplace_back(
+                        p->position(),
+                        "'ghost' parameters are supported on non-template functions at namespace scope only, for now"
+                    );
+                    ret = false;
+                }
+            }
+        }
+
+        //  Ghost code is recognized by name, so a name can't be both
+        for (auto const& c : candidates.functions) {
+            if (
+                !c.decl->is_ghost
+                && c.decl->identifier
+                && ghost_function_names.contains(c.decl->identifier->to_string())
+                )
+            {
+                errors.emplace_back(
+                    c.decl->position(),
+                    "'" + c.decl->identifier->to_string() + "' names both a ghost function and one that isn't"
+                );
+                ret = false;
+            }
+        }
 
         //  'old(x)' in a contract must not be mistakable for a call
         if (declares_function_named_old) {
@@ -1698,14 +1755,28 @@ public:
             if (
                 !(n.is_function() || n.is_object())
                 || n.parent_is_type()
-                || n.is_parameter()
+                || n.is_statement_parameter()
                 )
             {
                 handle_error(
                     n.position(),
-                    "'ghost' is supported on local and namespace-scope objects and functions only, for now"
+                    "'ghost' is supported on parameters, functions, and local and namespace-scope objects only, for now"
                 );
                 return false;
+            }
+            if (n.is_function())
+            {
+                auto const& type = *std::get<declaration_node::a_function>(n.type);
+                for (auto const& p : type.parameters->parameters) {
+                    if (p->pass != passing_style::in) {
+                        handle_error(p->position(), "a ghost function takes 'in' parameters only");
+                        return false;
+                    }
+                }
+                if (!n.is_constexpr && type.returns.index() != function_type_node::empty) {
+                    handle_error(n.position(), "a ghost function with a result is written with '=='");
+                    return false;
+                }
             }
         }
 
@@ -2731,11 +2802,131 @@ public:
         pop_lifetime_scope();
     }
 
+    //  Whether a function opts in to verification, so it may hold ghost code
+    auto proves(declaration_node const* function) const
+        -> bool
+    {
+        if (!function || !function->identifier) {
+            return false;   //  including a function expression
+        }
+        if (function->is_ghost) {
+            return true;
+        }
+        for (auto const& c : candidates.functions) {
+            if (c.decl == function) {
+                return c.proves;
+            }
+        }
+        return false;
+    }
+
+    static auto ghost_parameter_of(declaration_node const& function, token const& name)
+        -> std::optional<bool>
+    {
+        if (!function.is_function()) {
+            return {};
+        }
+        for (auto const& p : std::get<declaration_node::a_function>(function.type)->parameters->parameters) {
+            if (p->has_name(name.as_string_view())) {
+                return p->declaration->is_ghost;
+            }
+        }
+        return {};
+    }
+
+    static auto has_ghost_parameter(declaration_node const& function)
+        -> bool
+    {
+        if (!function.is_function()) {
+            return false;
+        }
+        for (auto const& p : std::get<declaration_node::a_function>(function.type)->parameters->parameters) {
+            if (p->declaration->is_ghost) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    //  Whether an unqualified name, used in 'function', names something ghost
+    auto is_ghost_name(token const& name, declaration_node const* function) const
+        -> bool
+    {
+        auto const found = get_declaration_of(name, true);
+        auto const decl  = found ? found->declaration : nullptr;
+        if (decl && !decl->is_parameter() && decl->is_object() && decl->parent_is_function()) {
+            return decl->is_ghost;
+        }
+        if (function) {
+            if (auto const p = ghost_parameter_of(*function, name)) {
+                return *p;
+            }
+        }
+        if (decl) {
+            return decl->is_ghost;
+        }
+        return ghost_function_names.contains(name.as_string_view());
+    }
+
+    //  An assignment, '++' or '--' of something ghost, or a call of a ghost
+    //  function, written as a statement: the C++ leaves it out
+    auto is_ghost_statement(statement_node const& n, declaration_node const* function) const
+        -> bool
+    {
+        if (n.statement.index() != statement_node::expression) {
+            return false;
+        }
+        auto const& e = *std::get<statement_node::expression>(n.statement)->expr->expr;
+        auto const  p = e.expr->get_postfix_expression_node();
+        if (!p || p->expr->expr.index() != primary_expression_node::id_expression) {
+            return false;
+        }
+        auto const name = p->expr->get_token();
+        if (!name) {
+            return false;
+        }
+
+        auto const whole = e.expr->to_string();
+        auto const text  = name->to_string();
+
+        if (p->ops.size() == 1 && p->ops.front().op->type() == lexeme::LeftParen) {
+            return
+                e.terms.empty()
+                && whole.starts_with(text + "(")
+                && whole.ends_with(")")
+                && ghost_function_names.contains(text);
+        }
+
+        auto const assigns =
+            p->ops.empty() && !e.terms.empty() && whole == text;
+        auto const steps =
+            p->ops.size() == 1 && e.terms.empty() && (whole == text + "++" || whole == text + "--");
+
+        return (assigns || steps) && is_ghost_name(*name, function);
+    }
+
+    //  Whether a contract's condition names something ghost
+    auto names_ghost(contract_node const& c, declaration_node const* function) const
+        -> bool
+    {
+        auto names = identifier_finder{};
+        c.condition->visit(names, 0);
+        return std::ranges::any_of(names.found, [&](token const* t) {
+            return is_ghost_name(*t, function);
+        });
+    }
+
     auto start(declaration_node const& n, int) -> void
     {
         if (n.is_function()) {
             candidates.open.push_back(candidates.functions.size());
             candidates.functions.push_back({ &n });
+            if (n.is_ghost && n.identifier) {
+                ghost_function_names.insert(n.identifier->to_string());
+            }
+            if (has_ghost_parameter(n) && n.identifier) {
+                ghost_suffixed_names.insert(n.identifier.get());
+            }
         }
 
         if (n.is_function() && n.has_name("old")) {

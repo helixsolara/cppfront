@@ -1,0 +1,24 @@
+read: (ghost k: int) -> int = k;
+
+written: (inout ghost k: int) = { }
+
+method: type = {
+    m: (this, ghost k: int) = { }
+}
+
+checked: (x: int, ghost k: int)
+    pre(x < k)
+= { }
+
+unverified: (x: int) = {
+    checked(x, ghost 1);
+}
+
+wrong_way: (x: int)
+    post<proof>(true)
+= {
+    s: std::string = ();
+    _ = s.substr(ghost 1);
+}
+
+main: () = { }

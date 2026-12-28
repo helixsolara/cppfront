@@ -1,0 +1,4 @@
+pure2-verify-quantifier-type-error.cpp2...
+pure2-verify-quantifier-type-error.cpp2(2,29): error: -verify can't check a quantifier's parameter whose type isn't the bounds' i32 yet, so this function is not verified
+
+exit 1

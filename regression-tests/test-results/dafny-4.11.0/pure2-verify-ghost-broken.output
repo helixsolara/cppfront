@@ -1,0 +1,5 @@
+pure2-verify-ghost-broken.cpp2...
+pure2-verify-ghost-broken.cpp2(10,5): error: assertion "the ghost kept its first value": assertion might not hold
+pure2-verify-ghost-broken.cpp2(15,6): error: a precondition of 'add' might not hold here (see the precondition at line 2)
+
+exit 1

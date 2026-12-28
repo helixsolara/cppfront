@@ -2290,6 +2290,29 @@ constexpr auto as(X const& x) -> decltype(auto)
 
 //-----------------------------------------------------------------------
 //
+//  The quantifiers of -verify, over the integers in [lo, hi). In a proof
+//  contract they are erased; anywhere else they run as these loops
+//  (helixsolara/cppfront fork)
+//
+template<typename L, typename H, typename P>
+constexpr auto forall(L lo, H hi, P predicate) -> bool {
+    using T = std::common_type_t<L, H>;
+    for (T i = static_cast<T>(lo); i < static_cast<T>(hi); ++i) {
+        if (!predicate(i)) { return false; }
+    }
+    return true;
+}
+
+template<typename L, typename H, typename P>
+constexpr auto exists(L lo, H hi, P predicate) -> bool {
+    using T = std::common_type_t<L, H>;
+    for (T i = static_cast<T>(lo); i < static_cast<T>(hi); ++i) {
+        if (predicate(i)) { return true; }
+    }
+    return false;
+}
+
+
 //  A variation of GSL's final_action_success / finally
 //
 //  finally ensures something is run at the end of a scope always

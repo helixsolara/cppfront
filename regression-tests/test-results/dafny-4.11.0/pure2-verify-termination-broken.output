@@ -1,0 +1,7 @@
+pure2-verify-termination-broken.cpp2...
+pure2-verify-termination-broken.cpp2(4,19): error: the call of 'forever' might not end: cannot prove termination; try supplying a decreases clause
+pure2-verify-termination-broken.cpp2(9,11): error: the call of 'endless' might not end: cannot prove termination; try supplying a decreases clause
+pure2-verify-termination-broken.cpp2(14,13): error: the call of 'circular' might not end: cannot prove termination; try supplying a decreases clause
+pure2-verify-termination-broken.cpp2(23,23): error: the call of 'growing' might not end: decreases clause might not decrease
+
+exit 1

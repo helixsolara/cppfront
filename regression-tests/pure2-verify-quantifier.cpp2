@@ -1,0 +1,27 @@
+square: (i: i32) -> i64
+    pre<proof>(0 <= i <= 1000)
+== i * i;
+
+squares_fit: (n: i32)
+    pre<proof>(0 <= n <= 1000)
+    post<proof>(cpp2::forall(0, n, :(i) = square(i) >= 0))
+= { }
+
+has_nine: () -> bool
+    post<proof>(cpp2::exists(0, 10, :(i: i32) = square(i) == 9))
+    post<proof>(has_nine())
+== {
+    assert<proof>(square(3) == 9);
+    return true;
+}
+
+in_code: (n: i32)
+    pre<proof>(0 <= n <= 1000)
+= {
+    assert(cpp2::forall(0, n, :(i) = square(i) >= 0));
+}
+
+main: () = {
+    squares_fit(3);
+    in_code(3);
+}

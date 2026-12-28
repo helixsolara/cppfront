@@ -1,0 +1,49 @@
+count: (n: i32) -> i32
+    pre<proof>(0 <= n)
+    post<proof>(true)
+    decreases(n)
+= {
+    if n == 0 {
+        return 0;
+    }
+    return count(n - 1);
+}
+
+is_even: (n: i32) -> bool
+    pre<proof>(0 <= n)
+    decreases(n)
+== {
+    if n == 0 {
+        return true;
+    }
+    return is_odd(n - 1);
+}
+
+is_odd: (n: i32) -> bool
+    pre<proof>(0 <= n)
+    decreases(n)
+== {
+    if n == 0 {
+        return false;
+    }
+    return is_even(n - 1);
+}
+
+ackermann_shape: (a: i32, b: i32)
+    pre<proof>(0 <= a && 0 <= b <= 10)
+    post<proof>(true)
+    decreases(a, b)
+= {
+    if b > 0 {
+        ackermann_shape(a, b - 1);
+    }
+    else if a > 0 {
+        ackermann_shape(a - 1, 10);
+    }
+}
+
+use: () -> bool
+    post<proof>(true)
+= is_even(4);
+
+main: () = std::cout << count(3) << " " << use() << "\n";

@@ -1,0 +1,5 @@
+pure2-proof-ghost-params-error.cpp2...
+pure2-proof-ghost-params-error.cpp2(3,11): error: a ghost parameter is an 'in' parameter
+pure2-proof-ghost-params-error.cpp2(6,15): error: 'ghost' parameters are supported on non-template functions at namespace scope only, for now
+  ==> program violates initialization safety guarantee - see previous errors
+
