@@ -1,0 +1,17 @@
+//  Ghost parameters and arguments leave no trace in the C++ but the name
+add: (a: i32, ghost limit: i32, b: i32) -> i32
+    pre<proof>(a + b <= limit)
+    post<proof>(a + b <= limit)
+= a + b;
+
+only: (ghost model: i32) -> i32 = 7;
+
+caller: () -> i32
+    post<proof>(true)
+= {
+    ghost bound: i32 = 100;
+    sum: i32 = add(1, ghost bound, 2);
+    return sum + only(ghost bound + 1);
+}
+
+main: () = std::cout << caller() << "\n";

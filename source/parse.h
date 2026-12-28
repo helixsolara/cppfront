@@ -807,6 +807,7 @@ struct expression_list_node
     struct term {
         passing_style                    pass = {};
         std::unique_ptr<expression_node> expr;
+        bool                             is_ghost = false;  //  'f(x, ghost k)'
 
         auto visit(auto& v, int depth) -> void
         {
@@ -7868,8 +7869,19 @@ private:
         n->open_paren = open_paren;
         n->inside_initializer = inside_initializer;
 
+        auto is_ghost = false;
         auto consume_optional_passing_style = [&] {
             pass = passing_style::in;
+            //  'ghost' marks an argument only when a name or literal follows,
+            //  where it couldn't otherwise be an expression
+            is_ghost =
+                curr() == "ghost"
+                && peek(1)
+                && (peek(1)->type() == lexeme::Identifier || is_literal(peek(1)->type()));
+            if (is_ghost) {
+                next();
+                return;
+            }
             if (auto dir = to_passing_style(curr());
                 (
                     dir == passing_style::out
@@ -7894,7 +7906,7 @@ private:
         }
 
         //  Otherwise remember the first expression
-        n->expressions.push_back( { pass, std::move(x) } );
+        n->expressions.push_back( { pass, std::move(x), is_ghost } );
         //  and see if there are more...
         while (curr().type() == lexeme::Comma) {
             next();
@@ -7910,7 +7922,7 @@ private:
                 error("invalid text in expression list", true, {}, true);
                 return {};
             }
-            n->expressions.push_back( { pass, std::move(expr) } );
+            n->expressions.push_back( { pass, std::move(expr), is_ghost } );
         }
 
         return n;
@@ -10892,7 +10904,7 @@ private:
             auto is_ghost   = false;
             auto is_trusted = false;
             while (
-                !is_parameter
+                !is_template_parameter
                 && (curr() == "ghost" || curr() == "trusted")
                 && peek(1)
                 && peek(1)->type() == lexeme::Identifier

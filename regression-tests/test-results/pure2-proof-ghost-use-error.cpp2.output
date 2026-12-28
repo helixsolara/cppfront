@@ -1,3 +1,4 @@
 pure2-proof-ghost-use-error.cpp2...
+pure2-proof-ghost-use-error.cpp2(2,11): error: a ghost local is allowed only in a function that opts in to verification
 pure2-proof-ghost-use-error.cpp2(3,18): error: 'count' is ghost, so run-time code cannot use it
 

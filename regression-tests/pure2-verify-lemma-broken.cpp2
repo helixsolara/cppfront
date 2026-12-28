@@ -1,0 +1,9 @@
+method: (x: i32) -> i32
+    post<proof>(true)
+= x;
+
+ghost wrong: (x: i32)
+    post<proof>(x > 0)
+= { }
+
+main: () = { }

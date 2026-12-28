@@ -1,0 +1,19 @@
+//  Ghost assignments, steps and calls are left out of the C++
+ghost note: (x: i32) = { }
+
+run: (x: i32) -> i32
+    pre<proof>(x < 1000)
+    post<proof>(true)
+= {
+    ghost seen: i32 = x;
+    seen = seen + 1;
+    seen += 2;
+    seen++;
+    note(seen);
+    later(x);
+    return x + 1;
+}
+
+ghost later: (x: i32) = { }
+
+main: () = std::cout << run(1) << "\n";

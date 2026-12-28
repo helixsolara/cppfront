@@ -1,0 +1,17 @@
+twice: (x: i32) -> i32 == x * 2;
+
+half: (x: i32) -> i32
+    post<proof>(half(x) < x)
+== x / 2;
+
+positive: (x: i32) -> i32
+    pre<proof>(x > 0)
+== x;
+
+use: (x: i32) -> i32
+    post<proof>(true)
+= {
+    return positive(x) + twice(x);
+}
+
+main: () = { }

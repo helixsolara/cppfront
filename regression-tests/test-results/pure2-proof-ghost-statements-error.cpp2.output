@@ -1,0 +1,5 @@
+pure2-proof-ghost-statements-error.cpp2...
+pure2-proof-ghost-statements-error.cpp2(8,9): error: 'g' is ghost, so run-time code cannot use it
+pure2-proof-ghost-statements-error.cpp2(9,8): error: 'g' is ghost, so run-time code cannot use it
+pure2-proof-ghost-statements-error.cpp2(14,5): error: ghost code is allowed only in a function that opts in to verification
+

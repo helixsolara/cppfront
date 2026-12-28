@@ -1,0 +1,3 @@
+pure2-verify-lemma-method-error.cpp2...
+pure2-verify-lemma-method-error.cpp2(6,20): error: -verify can't check a call of 'method' from ghost code yet, so this function is not verified
+

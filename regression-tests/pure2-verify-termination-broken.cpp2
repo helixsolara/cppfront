@@ -1,0 +1,28 @@
+forever: (n: i32) -> i32
+    post<proof>(true)
+= {
+    return forever(n);
+}
+
+endless: (n: i32) -> i32
+    post<proof>(true)
+== endless(n);
+
+ghost circular: (n: i32)
+    post<proof>(false)
+= {
+    circular(n);
+}
+
+growing: (n: i32) -> i32
+    pre<proof>(0 <= n <= 100)
+    post<proof>(true)
+    decreases(n)
+= {
+    if n < 100 {
+        return growing(n + 1);
+    }
+    return n;
+}
+
+main: () = { }

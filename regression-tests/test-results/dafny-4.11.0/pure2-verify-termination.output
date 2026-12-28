@@ -1,0 +1,4 @@
+pure2-verify-termination.cpp2... ok (all Cpp2, passes safety checks)
+
+   verified with Dafny 4.11.0: count, is_even, is_odd, ackermann_shape, use
+exit 0

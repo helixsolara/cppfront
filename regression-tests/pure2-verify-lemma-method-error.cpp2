@@ -1,0 +1,9 @@
+method: (x: i32) -> i32
+    post<proof>(true)
+= x;
+
+ghost calls_method: (x: i32) = {
+    y: i32 = method(x);
+}
+
+main: () = { }

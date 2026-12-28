@@ -1,0 +1,4 @@
+shared: (x: i32) = { }
+ghost shared: (x: i32, y: i32) = { }
+
+main: () = { }

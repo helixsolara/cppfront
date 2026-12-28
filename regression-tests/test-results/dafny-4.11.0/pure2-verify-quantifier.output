@@ -1,0 +1,4 @@
+pure2-verify-quantifier.cpp2... ok (all Cpp2, passes safety checks)
+
+   verified with Dafny 4.11.0: square, squares_fit, has_nine, in_code
+exit 0

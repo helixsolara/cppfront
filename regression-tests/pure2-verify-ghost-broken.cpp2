@@ -1,0 +1,17 @@
+add: (a: i32, ghost limit: i32) -> i32
+    pre<proof>(0 <= a <= limit)
+= a;
+
+wrong_ghost: (a: i32)
+    post<proof>(true)
+= {
+    ghost g: i32 = 1;
+    g = 2;
+    assert<proof>(g == 1, "the ghost kept its first value");
+}
+
+over_limit: () -> i32
+    post<proof>(true)
+= add(5, ghost 4);
+
+main: () = { }
