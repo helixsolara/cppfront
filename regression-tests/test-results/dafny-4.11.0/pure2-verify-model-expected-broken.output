@@ -1,0 +1,5 @@
+pure2-verify-model-expected-broken.cpp2...
+pure2-verify-model-expected-broken.cpp2(4,10): error: the expected might hold a value
+pure2-verify-model-expected-broken.cpp2(8,10): error: the expected might hold an error
+
+exit 1

@@ -1,0 +1,12 @@
+past: (v: std::vector<i32>) -> i32
+    post<proof>(true)
+= v[v.size()];
+
+add: (inout v: std::vector<i32>, x: i32)
+    post<proof>(v.size() == v$.size() + 1u)
+    post<proof>(v[0] == x)
+= {
+    v.push_back(x);
+}
+
+main: () = { }

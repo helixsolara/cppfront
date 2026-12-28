@@ -1,0 +1,14 @@
+unchecked: (o: std::optional<u32>) -> u32
+    post<proof>(true)
+= o.value();
+
+small: (o: std::optional<u32>) -> (r: u32 = 0)
+    post<proof>(r < 10u)
+= {
+    if o.has_value() {
+        r = o.value();
+    }
+    return;
+}
+
+main: () = { }

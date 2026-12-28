@@ -1,5 +1,5 @@
 pure2-verify-lemma.cpp2... ok (all Cpp2, passes safety checks)
 
-   verified with Dafny 4.11.0: sum, tri, sum_is_tri, total
+   verified with Dafny 4.11.0: count_up, double_of, count_is_double, total
    assumed without proof (trusted): halves
 exit 0

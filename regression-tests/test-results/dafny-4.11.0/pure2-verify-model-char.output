@@ -1,0 +1,4 @@
+pure2-verify-model-char.cpp2... ok (all Cpp2, passes safety checks)
+
+   verified with Dafny 4.11.0: digit_value, round_trip, is_quote
+exit 0

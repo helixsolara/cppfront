@@ -264,8 +264,10 @@ inline auto verify(
         if (d->kind == "Related location") {
             if (!errors.empty() && m && m->source.lineno > 0) {
                 errors[last].msg +=
-                    " (see the " + (m->what.empty() ? std::string{"code"} : m->what)
-                    + " at line " + std::to_string(m->source.lineno) + ")";
+                    (m->what.empty() || m->what.starts_with("the ")
+                        ? std::string{" (see"}
+                        : " (see the " + m->what + " at")
+                    + " line " + std::to_string(m->source.lineno) + ")";
             }
             continue;
         }
@@ -295,6 +297,9 @@ inline auto verify(
                 message = m->what;
             }
             else if (message.starts_with("a precondition for this call")) {
+                message = m->what;
+            }
+            else if (message.starts_with("index out of range")) {
                 message = m->what;
             }
             else {

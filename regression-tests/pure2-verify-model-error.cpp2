@@ -1,0 +1,49 @@
+dangling: (s: std::string) -> bool
+    post<proof>(true)
+= {
+    v: std::string_view = s;
+    return v.empty();
+}
+
+result: (v: std::string_view) -> std::string_view
+    post<proof>(true)
+= v;
+
+change: (v: std::string_view, inout s: std::string)
+    post<proof>(true)
+= { }
+
+aliased: (inout s: std::string)
+    post<proof>(true)
+= {
+    change(s, s);
+}
+
+ghosted: (inout s: std::string)
+    post<proof>(true)
+= {
+    ghost g: std::string = s;
+    g += "x";
+}
+
+element: (inout v: std::vector<i32>)
+    pre<proof>(!v.empty())
+= {
+    v[0] = 1;
+}
+
+members: (s: std::string)
+    post<proof>(true)
+= {
+    a := s.data();
+}
+
+nul: () -> bool
+    post<proof>(true)
+= std::string("a\0b") == "a";
+
+views: (v: std::vector<std::string_view>)
+    post<proof>(true)
+= { }
+
+main: () = { }

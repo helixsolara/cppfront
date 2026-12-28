@@ -1,0 +1,7 @@
+pure2-verify-model-view-broken.cpp2...
+pure2-verify-model-view-broken.cpp2(3,6): error: addition might overflow u64
+pure2-verify-model-view-broken.cpp2(7,7): error: the index might be out of range
+pure2-verify-model-view-broken.cpp2(12,23): error: the position might be past the end of the view
+pure2-verify-model-view-broken.cpp2(17,15): error: subtraction might overflow u64
+
+exit 1

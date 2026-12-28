@@ -1,0 +1,4 @@
+pure2-verify-model-char-broken.cpp2...
+pure2-verify-model-char-broken.cpp2(6,5): error: a postcondition could not be proved on this return path (see the postcondition at line 3)
+
+exit 1

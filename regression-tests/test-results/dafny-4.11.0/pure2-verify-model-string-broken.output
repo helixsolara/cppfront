@@ -1,0 +1,5 @@
+pure2-verify-model-string-broken.cpp2...
+pure2-verify-model-string-broken.cpp2(2,5): error: a postcondition could not be proved on this return path (see the postcondition at line 2)
+pure2-verify-model-string-broken.cpp2(10,5): error: a postcondition could not be proved on this return path (see the postcondition at line 8)
+
+exit 1

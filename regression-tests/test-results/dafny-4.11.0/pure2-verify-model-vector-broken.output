@@ -1,0 +1,5 @@
+pure2-verify-model-vector-broken.cpp2...
+pure2-verify-model-vector-broken.cpp2(3,4): error: the index might be out of range
+pure2-verify-model-vector-broken.cpp2(7,18): error: a postcondition could not be proved on this return path (see line 7)
+
+exit 1

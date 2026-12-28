@@ -1,0 +1,22 @@
+short_of: (text: std::string_view, at: std::size_t) -> bool
+    pre<proof>(at <= text.size())
+    post<proof>(true)
+= at + 4u > text.size();
+
+ends: (text: std::string_view) -> (r: bool = false)
+    pre<proof>(!text.empty())
+    post<proof>(r == (text[0] == text[text.size() - 1u]))
+= {
+    r = text[0] == text[text.size() - 1u];
+    return;
+}
+
+word_at: (text: std::string_view, at: std::size_t) -> bool
+    pre<proof>(at < text.size())
+    post<proof>(true)
+= {
+    word: std::string_view = text.substr(at, 4u);
+    return word == "true";
+}
+
+main: () = std::cout << short_of("abc", 0) << " " << ends("aba") << " " << word_at("is true", 3) << "\n";

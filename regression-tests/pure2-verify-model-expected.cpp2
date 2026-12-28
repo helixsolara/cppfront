@@ -1,0 +1,24 @@
+checked_div: (a: u32, b: u32) -> std::expected<u32, std::string>
+    post<proof>(checked_div(a, b).has_value() == (b != 0u))
+== {
+    if b == 0u {
+        return std::unexpected(std::string("division by zero"));
+    }
+    return a / b;
+}
+
+use: (a: u32, b: u32) -> (r: u32 = 0)
+    post<proof>(b == 0u || r == a / b)
+= {
+    q: std::expected<u32, std::string> = checked_div(a, b);
+    if q.has_value() {
+        r = q.value();
+    }
+    else {
+        e: std::string = q.error();
+        r = 0u;
+    }
+    return;
+}
+
+main: () = std::cout << use(7u, 2u) << " " << use(7u, 0u) << "\n";

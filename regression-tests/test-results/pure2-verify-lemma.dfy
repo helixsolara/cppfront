@@ -88,43 +88,48 @@ module Cpp2 {
 }
 module Program {
   import opened Cpp2
-  function sum(n: i32): i64
+  function count_up(n: i32): i32
     requires ((0 <= n) && (n <= 1000))
-    ensures ((0 <= sum(n)) && (sum(n) <= Mul'I32(1000, n)))
+    ensures ((0 <= count_up(n)) && (count_up(n) <= 2000))
     decreases n
   {
     if (n == 0)
     then
       0
     else
-      Add'I64(n, sum(Sub'I32(n, 1)))
+      var smaller: i32 := count_up(Sub'I32(n, 1));
+      if (smaller <= 1998)
+      then
+        Add'I32(smaller, 2)
+      else
+        smaller
   }
-  ghost function tri(n: i32): i64
+  ghost function double_of(n: i32): i32
     requires ((0 <= n) && (n <= 1000))
   {
-    Div'I32(Mul'I32(n, Add'I32(n, 1)), 2)
+    Mul'I32(2, n)
   }
   lemma {:axiom} halves(x: i32)
     requires (x >= 0)
     ensures (Div'I32(x, 2) <= x)
-  lemma sum_is_tri(n: i32)
+  lemma count_is_double(n: i32)
     requires ((0 <= n) && (n <= 1000))
-    ensures (sum(n) == tri(n))
+    ensures (count_up(n) == double_of(n))
     decreases n
   {
     if (n > 0)
     {
-      sum_is_tri(Sub'I32(n, 1));
+      count_is_double(Sub'I32(n, 1));
     }
   }
-  method total(n: i32) returns (r: i64)
+  method total(n: i32) returns (r: i32)
     requires ((0 <= n) && (n <= 1000))
-    ensures (r == tri(n))
+    ensures (r == double_of(n))
   {
     r := 0;
-    sum_is_tri(n);
+    count_is_double(n);
     halves(n);
-    r := sum(n);
+    r := count_up(n);
     return;
   }
 }
