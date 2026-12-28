@@ -178,4 +178,12 @@ module Cpp2'Std {
   method {:axiom} PushBack'Str(s: Str', c: char') returns (r: Str') ensures r == s + [c]
   method {:axiom} PushBack'Vec<T>(s: Vec'<T>, x: T) returns (r: Vec'<T>) ensures r == s + [x]
   method {:axiom} Append'Str(s: Str', t: seq<char'>) returns (r: Str') ensures r == s + t
+
+  //  Of bit operations on two values only the result's range is known
+  function {:axiom} And'U32(a: int, b: int): (r: int) ensures 0 <= r < 0x1_0000_0000
+  function {:axiom} Or'U32(a: int, b: int): (r: int) ensures 0 <= r < 0x1_0000_0000
+  function {:axiom} Xor'U32(a: int, b: int): (r: int) ensures 0 <= r < 0x1_0000_0000
+  function {:axiom} And'U64(a: int, b: int): (r: int) ensures 0 <= r < 0x1_0000_0000_0000_0000
+  function {:axiom} Or'U64(a: int, b: int): (r: int) ensures 0 <= r < 0x1_0000_0000_0000_0000
+  function {:axiom} Xor'U64(a: int, b: int): (r: int) ensures 0 <= r < 0x1_0000_0000_0000_0000
 }

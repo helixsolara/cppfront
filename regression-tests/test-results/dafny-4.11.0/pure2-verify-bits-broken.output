@@ -1,0 +1,5 @@
+pure2-verify-bits-broken.cpp2...
+pure2-verify-bits-broken.cpp2(3,6): error: the shift might lose bits
+pure2-verify-bits-broken.cpp2(7,1): error: a postcondition could not be proved on this return path (see the postcondition at line 6)
+
+exit 1
