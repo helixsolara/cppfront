@@ -1,0 +1,9 @@
+//  'char' may be signed
+as_int: (c: char) -> (r: i32 = 0)
+    post<proof>(r >= 0)
+= {
+    r = c;
+    return;
+}
+
+main: () = { }

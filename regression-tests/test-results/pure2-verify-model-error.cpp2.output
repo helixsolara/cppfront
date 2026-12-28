@@ -1,0 +1,10 @@
+pure2-verify-model-error.cpp2...
+pure2-verify-model-error.cpp2(8,1): error: -verify can't check the return type 'std::string_view' yet, so this function is not verified
+pure2-verify-model-error.cpp2(45,9): error: -verify can't check the type 'std::vector<std::string_view>' yet, so this function is not verified
+pure2-verify-model-error.cpp2(4,5): error: -verify can't check a conversion from std::string to std::string_view yet, so this function is not verified
+pure2-verify-model-error.cpp2(19,11): error: -verify can't check 's' passed to be changed while another argument of 'change' refers to it yet, so this function is not verified
+pure2-verify-model-error.cpp2(26,7): error: -verify can't check adding to a string or vector in ghost code or a '==' function yet, so this function is not verified
+pure2-verify-model-error.cpp2(32,5): error: -verify can't check an assignment to anything but a local, 'inout' or 'out' variable yet, so this function is not verified
+pure2-verify-model-error.cpp2(38,16): error: -verify can't check 'data' on std::string here yet, so this function is not verified
+pure2-verify-model-error.cpp2(43,15): error: -verify can't check the literal "a\0b" yet, so this function is not verified
+

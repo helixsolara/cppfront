@@ -1,0 +1,20 @@
+hex: (c: char) -> std::optional<u32>
+    post<proof>(!hex(c).has_value() || hex(c).value() < 16u)
+== {
+    if '0' <= c <= '9' {
+        return c - '0';
+    }
+    return std::nullopt;
+}
+
+use: (c: char) -> (r: u32 = 0)
+    post<proof>(r < 16u)
+= {
+    h: std::optional<u32> = hex(c);
+    if h.has_value() {
+        r = h.value();
+    }
+    return;
+}
+
+main: () = std::cout << use('7') << " " << use('z') << "\n";

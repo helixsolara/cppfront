@@ -1,0 +1,4 @@
+pure2-verify-model-read-broken.cpp2...
+pure2-verify-model-read-broken.cpp2(31,70): error: subtraction might overflow u64: this loop invariant could not be proved on entry
+
+exit 1

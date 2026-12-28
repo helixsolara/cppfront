@@ -1,0 +1,10 @@
+error_of_a_value: (q: std::expected<u32, std::string>) -> std::string
+    pre<proof>(q.has_value())
+    post<proof>(true)
+= q.error();
+
+unchecked: (q: std::expected<u32, std::string>) -> u32
+    post<proof>(true)
+= q.value();
+
+main: () = { }

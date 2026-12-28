@@ -1,0 +1,34 @@
+add: (inout v: std::vector<i32>, x: i32)
+    post<proof>(v.size() == v$.size() + 1u)
+    post<proof>(v[v.size() - 1u] == x)
+= {
+    v.push_back(x);
+}
+
+zeros: (n: i32) -> (v: std::vector<i32> = ())
+    pre<proof>(0 <= n <= 100)
+    post<proof>(v.size() == n)
+    post<proof>(cpp2::forall(0u, v.size(), :(i) = v[i] == 0))
+= {
+    i: i32 = 0;
+    while i < n next i++
+        invariant<proof>(0 <= i <= n && v.size() == i)
+        invariant<proof>(cpp2::forall(0u, v.size(), :(k) = v[k] == 0))
+    {
+        v.push_back(0);
+    }
+    return;
+}
+
+names: (inout v: std::vector<std::string>, name: std::string)
+    post<proof>(v.size() == v$.size() + 1u)
+    post<proof>(v[v.size() - 1u] == name)
+= {
+    v.push_back(name);
+}
+
+main: () = {
+    v: std::vector<i32> = ();
+    add(v, 5);
+    std::cout << v.size() << " " << zeros(3).size() << "\n";
+}

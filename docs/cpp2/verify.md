@@ -34,7 +34,8 @@ count: (n: i32) -> (i: i32 = 0)
 ## What is supported
 
 - Namespace-scope functions, without templates, overloads or `throws`, with a body in braces or `= expression;`.
-- `bool`, `i8` to `i64`, `u8` to `u64`, `int`, `uint`, `short`, `ushort`, `longlong`, `ulonglong` and `std::size_t`. Not `long`, whose size differs between platforms.
+- `bool`, `char`, `i8` to `i64`, `u8` to `u64`, `int`, `uint`, `short`, `ushort`, `longlong`, `ulonglong`, `std::size_t` and the `std::int8_t` to `std::uint64_t` aliases. Not `long`, whose size differs between platforms.
+- The [library types](#library-types) below.
 - `in`, `inout` and `out` parameters, and at most one return value, named or not.
 - Local variables; `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `++`, `--`; `if`; `while` with `next`; `return`; `assert`.
 - The operators `+ - * / %`, `! && ||` and the comparisons, and `old(e)` or `e$` in a `post`.
@@ -43,6 +44,27 @@ count: (n: i32) -> (i: i32 = 0)
 Anything else in a function that opts in is an error. Nothing is ever skipped silently.
 
 A [`trusted`](declarations.md) function's contracts are assumed and its body isn't looked at.
+
+## Library types
+
+The verifier has its own models of these, and knows only these members of them. Anything else, iterators and range `for` included, is an error.
+
+| Type | What can be done with it |
+|---|---|
+| `char` | literals, comparisons, arithmetic as the `int` it promotes to, `std::bit_cast` to and from `u8` |
+| `std::string_view` | from a literal or another view, `size`, `empty`, `[i]`, `substr`, `==`, `!=` |
+| `std::string` | `()`, from a literal, `std::string(x)`, `size`, `empty`, `[i]`, `==`, `!=`, `push_back`, `+=` |
+| `std::vector<T>` | `()`, `size`, `empty`, `[i]`, `push_back` |
+| `std::optional<T>` | from a `T` or `std::nullopt`, `has_value`, `value` |
+| `std::expected<T,E>` | from a `T` or a `std::unexpected`, `has_value`, `value`, `error` |
+
+`[i]`, `value()`, `error()` and `substr` past the end are refused unless proved not to happen, whether C++ would throw or be undefined. An element can be read but not assigned.
+
+So that what a proof says of a value stays true:
+
+- A view can be an `in` parameter or a local made from another view or a literal. It can't be a result, sit inside a vector, optional or expected, or be made from a local `std::string`. A `std::string` can be passed where an `in` view is wanted.
+- A variable passed `inout` or `out` can't also appear in an argument that is passed by reference or viewed.
+- `push_back` and `+=` are only for code that runs, not ghost code or `==` functions.
 
 ## Pure functions
 
@@ -93,8 +115,13 @@ The condition needs something for the solver to work from, usually a call of a f
 
 - A verified function assumes its preconditions. A caller that isn't verified is held to a `pre<proof>` only by the run-time check in `cpp2::proof`: that check protects nothing if the group has no handler that ends the program.
 - `trusted` functions, lemmas among them: each is an axiom, and a wrong one proves anything.
+- The library models in `source/dafny_models.h`: that no string or vector is longer than `PTRDIFF_MAX`, and what the members do.
+- That no run runs out of memory: a proof says nothing about one where `push_back` or `+=` throws.
+- That callers that aren't verified don't pass one object both to be changed and to be read in the same call.
 - `int` is 32 bits, `longlong` and `std::size_t` are 64, and a byte is 8 bits. Nothing checks this yet.
 - Dafny, its solver, and this translation.
+
+A proof the solver only just finds may stop being found after a change that means nothing, such as the line endings of the generated file. This has happened with induction over non-linear arithmetic; prefer linear facts, or prove such a step as a lemma of its own.
 
 ## Testing
 

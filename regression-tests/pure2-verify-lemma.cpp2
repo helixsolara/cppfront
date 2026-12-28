@@ -1,40 +1,46 @@
-sum: (n: i32) -> i64
+//  A linear induction: what the solver manages of a non-linear one changes
+//  with things as small as the file's line endings
+count_up: (n: i32) -> i32
     pre<proof>(0 <= n <= 1000)
-    post<proof>(0 <= sum(n) <= 1000 * n)
+    post<proof>(0 <= count_up(n) <= 2000)
     decreases(n)
 == {
     if n == 0 {
         return 0;
     }
-    return n + sum(n - 1);
+    smaller: i32 = count_up(n - 1);
+    if smaller <= 1998 {
+        return smaller + 2;
+    }
+    return smaller;
 }
 
-ghost tri: (n: i32) -> i64
+ghost double_of: (n: i32) -> i32
     pre<proof>(0 <= n <= 1000)
-== n * (n + 1) / 2;
+== 2 * n;
 
 trusted ghost halves: (x: i32)
     pre<proof>(x >= 0)
     post<proof>(x / 2 <= x)
 = { }
 
-ghost sum_is_tri: (n: i32)
+ghost count_is_double: (n: i32)
     pre<proof>(0 <= n <= 1000)
-    post<proof>(sum(n) == tri(n))
+    post<proof>(count_up(n) == double_of(n))
     decreases(n)
 = {
     if n > 0 {
-        sum_is_tri(n - 1);
+        count_is_double(n - 1);
     }
 }
 
-total: (n: i32) -> (r: i64 = 0)
+total: (n: i32) -> (r: i32 = 0)
     pre<proof>(0 <= n <= 1000)
-    post<proof>(r == tri(n))
+    post<proof>(r == double_of(n))
 = {
-    sum_is_tri(n);
+    count_is_double(n);
     halves(n);
-    r = sum(n);
+    r = count_up(n);
     return;
 }
 

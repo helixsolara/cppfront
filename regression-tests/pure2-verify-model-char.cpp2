@@ -1,0 +1,21 @@
+digit_value: (c: char) -> (r: i32 = 0)
+    pre<proof>('0' <= c <= '9')
+    post<proof>(0 <= r <= 9)
+= {
+    r = c - '0';
+    return;
+}
+
+round_trip: (c: char) -> (r: char = 'a')
+    post<proof>(r == c)
+= {
+    b: u8 = std::bit_cast<u8>(c);
+    r = std::bit_cast<char>(b);
+    return;
+}
+
+is_quote: (c: char) -> bool
+    post<proof>(is_quote(c) == (c == '"' || c == '\''))
+== c == '"' || c == '\'';
+
+main: () = std::cout << digit_value('7') << " " << round_trip('x') << " " << is_quote('"') << "\n";

@@ -1,0 +1,19 @@
+short_of: (text: std::string_view, at: std::size_t) -> bool
+    post<proof>(true)
+= at + 4u > text.size();
+
+first: (text: std::string_view) -> char
+    post<proof>(true)
+= text[0];
+
+word_at: (text: std::string_view, at: std::size_t) -> bool
+    post<proof>(true)
+= {
+    return text.substr(at, 4u) == "true";
+}
+
+last: (text: std::string_view) -> std::size_t
+    post<proof>(true)
+= text.size() - 1u;
+
+main: () = { }

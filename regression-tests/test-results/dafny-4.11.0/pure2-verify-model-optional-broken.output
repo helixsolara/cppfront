@@ -1,0 +1,5 @@
+pure2-verify-model-optional-broken.cpp2...
+pure2-verify-model-optional-broken.cpp2(3,10): error: the optional might be empty
+pure2-verify-model-optional-broken.cpp2(11,5): error: a postcondition could not be proved on this return path (see the postcondition at line 6)
+
+exit 1

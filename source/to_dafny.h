@@ -18,6 +18,7 @@
 #define CPP2_TO_DAFNY_H
 
 #include "sema.h"
+#include "dafny_models.h"
 
 
 namespace cpp2::dafny {
@@ -44,18 +45,54 @@ struct translation
 
 
 //-----------------------------------------------------------------------
-//  Types: bool and the fixed-size integers
+//  Types: bool, the fixed-size integers, char, and the modeled library types
 //
-struct int_type
+enum class kind_of : u8 {
+    scalar,         //  bool or an integer
+    character, string, view, vector, optional, expected,
+    unexpected,     //  std::unexpected<E>, held as its E
+    nothing,        //  std::nullopt
+    literal         //  a string literal
+};
+
+struct dtype
 {
-    bool is_bool   = false;
-    int  bits      = 32;
-    bool is_signed = true;
+    bool               is_bool   = false;
+    int                bits      = 32;
+    bool               is_signed = true;
+    kind_of            kind      = kind_of::scalar;
+    std::vector<dtype> args      = {};
 
-    auto operator==(int_type const&) const -> bool = default;
+    auto operator==(dtype const&) const -> bool = default;
 
+    auto is_integer() const -> bool
+    {
+        return kind == kind_of::scalar && !is_bool;
+    }
+
+    auto is_scalar() const -> bool
+    {
+        return kind == kind_of::scalar || kind == kind_of::character;
+    }
+
+    auto is_chars() const -> bool
+    {
+        return kind == kind_of::string || kind == kind_of::view || kind == kind_of::literal;
+    }
+
+    //  As the Dafny text writes it
     auto name() const -> std::string
     {
+        switch (kind) {
+        break;case kind_of::character:  return "char'";
+        break;case kind_of::string:     return "Str'";
+        break;case kind_of::view:       return "View'";
+        break;case kind_of::vector:     return "Vec'<" + args[0].name() + ">";
+        break;case kind_of::optional:   return "Opt'<" + args[0].name() + ">";
+        break;case kind_of::expected:   return "Exp'<" + args[0].name() + ", " + args[1].name() + ">";
+        break;case kind_of::unexpected: return args[0].name();
+        break;default:                  break;
+        }
         if (is_bool) {
             return "bool";
         }
@@ -63,6 +100,23 @@ struct int_type
     }
 
     //  As Cpp2 and the error messages write it
+    auto cpp2_name() const -> std::string
+    {
+        switch (kind) {
+        break;case kind_of::character:  return "char";
+        break;case kind_of::string:     return "std::string";
+        break;case kind_of::view:       return "std::string_view";
+        break;case kind_of::vector:     return "std::vector<" + args[0].cpp2_name() + ">";
+        break;case kind_of::optional:   return "std::optional<" + args[0].cpp2_name() + ">";
+        break;case kind_of::expected:   return "std::expected<" + args[0].cpp2_name() + ", " + args[1].cpp2_name() + ">";
+        break;case kind_of::unexpected: return "std::unexpected<" + args[0].cpp2_name() + ">";
+        break;case kind_of::nothing:    return "std::nullopt";
+        break;case kind_of::literal:    return "a string literal";
+        break;default:                  return name();
+        }
+    }
+
+    //  The suffix of the integer operations in the Dafny text
     auto suffix() const -> std::string
     {
         auto ret = name();
@@ -70,7 +124,7 @@ struct int_type
         return ret;
     }
 
-    auto holds_all_of(int_type const& that) const -> bool
+    auto holds_all_of(dtype const& that) const -> bool
     {
         if (is_signed == that.is_signed) {
             return bits >= that.bits;
@@ -79,13 +133,28 @@ struct int_type
     }
 };
 
-inline auto const bool_type = int_type{ true, 1, false };
-inline auto const i32_type  = int_type{ false, 32, true };
+inline auto const bool_type    = dtype{ true, 1, false };
+inline auto const i32_type     = dtype{ false, 32, true };
+inline auto const u8_type      = dtype{ false,  8, false };
+inline auto const size_type    = dtype{ false, 64, false };
+inline auto const char_type    = dtype{ false, 8, false, kind_of::character };
+inline auto const string_type  = dtype{ false, 0, false, kind_of::string };
+inline auto const view_type    = dtype{ false, 0, false, kind_of::view };
+inline auto const nothing_type = dtype{ false, 0, false, kind_of::nothing };
+inline auto const literal_type = dtype{ false, 0, false, kind_of::literal };
 
-inline auto to_int_type(std::string_view s)
-    -> std::optional<int_type>
+inline auto of(kind_of kind, std::vector<dtype> args)
+    -> dtype
 {
-    static auto const types = std::map<std::string_view, int_type>{
+    return dtype{ false, 0, false, kind, std::move(args) };
+}
+
+//  A type as cppfront writes it back: exactly these, without qualifiers,
+//  allocators or aliases
+inline auto to_type(std::string_view s)
+    -> std::optional<dtype>
+{
+    static auto const types = std::map<std::string_view, dtype>{
         {"bool",        bool_type},
         {"i8",          {false,  8, true }}, {"u8",          {false,  8, false}},
         {"i16",         {false, 16, true }}, {"u16",         {false, 16, false}},
@@ -94,17 +163,115 @@ inline auto to_int_type(std::string_view s)
         {"short",       {false, 16, true }}, {"ushort",      {false, 16, false}},
         {"int",         {false, 32, true }}, {"uint",        {false, 32, false}},
         {"longlong",    {false, 64, true }}, {"ulonglong",   {false, 64, false}},
-        {"std::size_t", {false, 64, false}}
+        {"std::int8_t",  {false,  8, true}}, {"std::uint8_t",  {false,  8, false}},
+        {"std::int16_t", {false, 16, true}}, {"std::uint16_t", {false, 16, false}},
+        {"std::int32_t", {false, 32, true}}, {"std::uint32_t", {false, 32, false}},
+        {"std::int64_t", {false, 64, true}}, {"std::uint64_t", {false, 64, false}},
+        {"std::size_t", {false, 64, false}},
+        {"char",             char_type},
+        {"std::string",      string_type},
+        {"std::string_view", view_type}
     };
     if (auto i = types.find(s); i != types.end()) {
         return i->second;
     }
+
+    auto const open = s.find('<');
+    if (open == s.npos || !s.ends_with(">")) {
+        return {};
+    }
+    auto const name   = s.substr(0, open);
+    auto const inside = s.substr(open + 1, s.size() - open - 2);
+
+    auto args  = std::vector<dtype>{};
+    auto depth = 0;
+    auto from  = std::size_t{0};
+    for (auto i = std::size_t{0}; i <= inside.size(); ++i)
+    {
+        if (i < inside.size()) {
+            if (inside[i] == '<') { ++depth; }
+            if (inside[i] == '>') { --depth; }
+            if (inside[i] != ',' || depth > 0) {
+                continue;
+            }
+        }
+        auto part = inside.substr(from, i - from);
+        while (part.starts_with(" ")) { part.remove_prefix(1); }
+        while (part.ends_with(" "))   { part.remove_suffix(1); }
+        auto const arg = to_type(part);
+        //  A view inside another value could outlive what it views
+        if (!arg || arg->kind == kind_of::view || arg->kind == kind_of::unexpected) {
+            return {};
+        }
+        args.push_back(*arg);
+        from = i + 1;
+    }
+
+    if (name == "std::vector"     && args.size() == 1) { return of(kind_of::vector,     args); }
+    if (name == "std::optional"   && args.size() == 1) { return of(kind_of::optional,   args); }
+    if (name == "std::expected"   && args.size() == 2) { return of(kind_of::expected,   args); }
+    if (name == "std::unexpected" && args.size() == 1) { return of(kind_of::unexpected, args); }
     return {};
 }
 
+//  The bytes of a character or string literal; none if it isn't one the
+//  verifier reads the same way every compiler does
+inline auto literal_bytes(std::string_view s, char quote)
+    -> std::optional<std::vector<int>>
+{
+    if (s.size() < 2 || s.front() != quote || s.back() != quote) {
+        return {};      //  a prefix or a raw literal
+    }
+    s = s.substr(1, s.size() - 2);
+
+    auto ret = std::vector<int>{};
+    for (auto i = std::size_t{0}; i < s.size(); ++i)
+    {
+        auto c = static_cast<unsigned char>(s[i]);
+        if (c >= 0x80) {
+            return {};  //  what bytes it is depends on the compiler's charset
+        }
+        if (c != '\\') {
+            ret.push_back(c);
+            continue;
+        }
+        if (++i == s.size()) {
+            return {};
+        }
+        switch (s[i]) {
+        break;case 'n':  ret.push_back('\n');
+        break;case 't':  ret.push_back('\t');
+        break;case 'r':  ret.push_back('\r');
+        break;case '0':  ret.push_back(0);
+        break;case '\\': ret.push_back('\\');
+        break;case '\'': ret.push_back('\'');
+        break;case '"':  ret.push_back('"');
+        break;case 'x': {
+            auto value  = 0;
+            auto digits = 0;
+            while (i + 1 < s.size() && std::isxdigit(static_cast<unsigned char>(s[i + 1]))) {
+                auto const d = static_cast<unsigned char>(s[++i]);
+                value = value * 16 + (std::isdigit(d) ? d - '0' : std::tolower(d) - 'a' + 10);
+                if (++digits > 2) {
+                    return {};
+                }
+            }
+            if (digits == 0) {
+                return {};
+            }
+            ret.push_back(value);
+        }
+        break;default:
+            return {};
+        }
+    }
+    return ret;
+}
+
+
 //  C++'s integral promotions and usual arithmetic conversions
-inline auto promoted(int_type t)
-    -> int_type
+inline auto promoted(dtype t)
+    -> dtype
 {
     if (t.bits < 32) {
         return i32_type;
@@ -112,8 +279,8 @@ inline auto promoted(int_type t)
     return t;
 }
 
-inline auto common_type(int_type a, int_type b)
-    -> int_type
+inline auto common_type(dtype a, dtype b)
+    -> dtype
 {
     a = promoted(a);
     b = promoted(b);
@@ -174,7 +341,7 @@ struct code
 struct value
 {
     code     text;
-    int_type type;
+    dtype type;
     bool     is_non_negative_literal = false;
 };
 
@@ -247,10 +414,10 @@ inline auto prelude()
     };
 
     auto const types = {
-        int_type{false,  8, true}, int_type{false,  8, false},
-        int_type{false, 16, true}, int_type{false, 16, false},
-        int_type{false, 32, true}, int_type{false, 32, false},
-        int_type{false, 64, true}, int_type{false, 64, false}
+        dtype{false,  8, true}, dtype{false,  8, false},
+        dtype{false, 16, true}, dtype{false, 16, false},
+        dtype{false, 32, true}, dtype{false, 32, false},
+        dtype{false, 64, true}, dtype{false, 64, false}
     };
     auto const power = [](int bits) -> std::string {
         switch (bits) {
@@ -311,7 +478,7 @@ class translator
 {
     struct variable {
         std::string name;           //  in Dafny
-        int_type    type;
+        dtype    type;
         bool        writable = false;
         bool        is_inout = false;
         bool        is_out   = false;
@@ -417,26 +584,84 @@ class translator
     //-------------------------------------------------------------------
     //  Conversions
     //
-    auto converted(value v, int_type to, source_position pos)
+    //  'argument' is whether this is what an 'in' parameter is given, where
+    //  alone a std::string can become a view, which lasts for the call
+    auto converted(value v, dtype to, source_position pos, bool argument = false)
         -> code
     {
-        if (v.type.is_bool != to.is_bool) {
-            refuse(pos, "a conversion between bool and an integer");
-            return "0";
+        auto const fail = [&] {
+            refuse(pos, "a conversion from " + v.type.cpp2_name() + " to " + to.cpp2_name());
+            return code{"0"};
+        };
+        auto const wrapped = [](std::string const& how, code const& what) {
+            auto ret = code{how + "("};
+            ret += what;
+            ret += ")";
+            return ret;
+        };
+
+        if (v.type == to) {
+            return v.text;
+        }
+
+        if (to.kind == kind_of::scalar)
+        {
+            if (v.type.kind == kind_of::character && !to.is_bool) {
+                auto const c = wrapped("Char'Value", v.text);
+                if (to.is_signed && to.bits >= 16) {
+                    return c;
+                }
+                auto ret = code{"Conv'" + to.suffix()};
+                ret.mark_here(pos, "the value might not fit in " + to.name());
+                ret += "(";
+                ret += c;
+                ret += ")";
+                return ret;
+            }
+            if (v.type.kind != kind_of::scalar || v.type.is_bool != to.is_bool) {
+                return fail();
+            }
+            if (
+                to.holds_all_of(v.type)
+                || (v.is_non_negative_literal && to.bits >= v.type.bits)
+                )
+            {
+                return v.text;
+            }
+            auto ret = code{"Conv'" + to.suffix()};
+            ret.mark_here(pos, "the value might not fit in " + to.name());
+            ret += "(";
+            ret += v.text;
+            ret += ")";
+            return ret;
+        }
+
+        if (to.kind == kind_of::string && v.type.kind == kind_of::literal) {
+            return v.text;
         }
         if (
-            to.holds_all_of(v.type)
-            || (v.is_non_negative_literal && to.bits >= v.type.bits)
+            to.kind == kind_of::view
+            && (v.type.kind == kind_of::literal || (v.type.kind == kind_of::string && argument))
             )
         {
             return v.text;
         }
-        auto ret = code{"Conv'" + to.suffix()};
-        ret.mark_here(pos, "the value might not fit in " + to.name());
-        ret += "(";
-        ret += v.text;
-        ret += ")";
-        return ret;
+        if (to.kind == kind_of::optional) {
+            if (v.type.kind == kind_of::nothing) {
+                return to.name() + ".Opt'None";
+            }
+            //  Named in full, since Dafny would otherwise take the type from what is in it
+            return wrapped(to.name() + ".Opt'Some", converted(v, to.args[0], pos));
+        }
+        if (to.kind == kind_of::expected)
+        {
+            if (v.type.kind == kind_of::unexpected) {
+                auto const error = value{ v.text, v.type.args[0] };
+                return wrapped(to.name() + ".Exp'Err", converted(error, to.args[1], pos));
+            }
+            return wrapped(to.name() + ".Exp'Ok", converted(v, to.args[0], pos));
+        }
+        return fail();
     }
 
 
@@ -506,9 +731,36 @@ class translator
     )
         -> value
     {
-        auto const infix = [&](int_type result) {
+        auto const infix = [&](dtype result) {
             return value{ "(" + a.text + " " + op + " " + b.text + ")", result };
         };
+
+        //  Strings and views compare by what they hold, chars by their byte
+        if (op == "==" || op == "!=")
+        {
+            if (
+                (a.type.is_chars() && b.type.is_chars()
+                    && (a.type.kind != kind_of::literal || b.type.kind != kind_of::literal))
+                || (a.type.kind == kind_of::character && b.type.kind == kind_of::character)
+                )
+            {
+                return infix(bool_type);
+            }
+        }
+
+        //  Anywhere else a char is the integer it promotes to
+        for (auto x : { &a, &b }) {
+            if (x->type.kind == kind_of::character) {
+                auto c = code{"Char'Value("};
+                c += x->text;
+                c += ")";
+                *x = { c, i32_type };
+            }
+        }
+        if (a.type.kind != kind_of::scalar || b.type.kind != kind_of::scalar) {
+            refuse(pos, "'" + op + "' on " + a.type.cpp2_name() + " and " + b.type.cpp2_name());
+            return { "false", bool_type };
+        }
 
         if (op == "&&" || op == "||") {
             if (!a.type.is_bool || !b.type.is_bool) {
@@ -616,7 +868,7 @@ class translator
             if (op == "!" && ret.type.is_bool) {
                 ret.text = "!(" + ret.text + ")";
             }
-            else if (op == "-" && !ret.type.is_bool) {
+            else if (op == "-" && ret.type.is_integer()) {
                 auto const t = promoted(ret.type);
                 auto c = code{"Neg'" + t.suffix()};
                 c.mark_here(op.position(), "negation might overflow " + t.name());
@@ -635,26 +887,192 @@ class translator
     auto expression(postfix_expression_node const& n, state s)
         -> value
     {
+        auto next = std::size_t{0};
+        auto ret  = value{};
+
         //  'x$' and 'old(x)' are the value of 'x' on entry
-        if (!n.ops.empty())
+        if (!n.ops.empty() && n.ops.front().op->type() == lexeme::Dollar) {
+            ret  = expression(*n.expr, in_lambda ? s : state::on_entry);
+            next = 1;
+        }
+        else if (
+            !n.ops.empty()
+            && n.ops.front().op->type() == lexeme::LeftParen
+            && n.expr->expr.index() == primary_expression_node::id_expression
+            )
         {
-            if (
-                n.ops.size() == 1
-                && n.ops.front().op->type() == lexeme::LeftParen
-                && n.expr->expr.index() == primary_expression_node::id_expression
+            ret  = call_in_expression(n, s);
+            next = 1;
+        }
+        else {
+            ret = expression(*n.expr, s);
+        }
+
+        while (next < n.ops.size())
+        {
+            auto const& op = n.ops[next];
+            if (op.op->type() == lexeme::LeftBracket) {
+                ret = index(ret, *op.expr_list, op.op->position(), s);
+                ++next;
+            }
+            else if (
+                op.op->type() == lexeme::Dot
+                && op.id_expr
+                && next + 1 < n.ops.size()
+                && n.ops[next + 1].op->type() == lexeme::LeftParen
                 )
             {
-                return call_in_expression(n, s);
+                auto const& call = n.ops[next + 1];
+                ret = member_call(ret, op.id_expr->to_string(), *call.expr_list, call.op->position(), s);
+                next += 2;
             }
-            if (n.ops.size() != 1 || n.ops.front().op->type() != lexeme::Dollar) {
-                refuse(n.ops.front().op->position(), "a call, member access or subscript inside an expression");
+            else {
+                refuse(op.op->position(), "a member access or call like this inside an expression");
                 return { "0", i32_type };
             }
-            if (!in_lambda) {
-                s = state::on_entry;
+        }
+        return ret;
+    }
+
+    //  's[i]' of a string, view or vector
+    auto index(value const& of_what, expression_list_node const& list, source_position pos, state s)
+        -> value
+    {
+        auto const k = of_what.type.kind;
+        if (k != kind_of::string && k != kind_of::view && k != kind_of::vector) {
+            refuse(pos, "a subscript of " + of_what.type.cpp2_name());
+            return { "0", i32_type };
+        }
+        auto const element = k == kind_of::vector ? of_what.type.args[0] : char_type;
+        if (list.expressions.size() != 1) {
+            refuse(pos, "a subscript without exactly one index");
+            return { "0", element };
+        }
+        auto const i = expression(*list.expressions.front().expr, s);
+        if (!i.type.is_integer()) {
+            refuse(pos, "an index that isn't an integer");
+        }
+        auto text = of_what.text;
+        text.mark_here(pos, "the index might be out of range");
+        text += "[";
+        text += i.text;
+        text += "]";
+        return { text, element };
+    }
+
+    //  The members of the modeled types that only read
+    auto member_call(
+        value const&                on,
+        std::string const&          name,
+        expression_list_node const& list,
+        source_position             pos,
+        state                       s
+    )
+        -> value
+    {
+        auto const  k    = on.type.kind;
+        auto const& args = list.expressions;
+        auto const  sized = k == kind_of::string || k == kind_of::view || k == kind_of::vector;
+
+        auto const around = [&](std::string const& before, std::string const& after, dtype type) {
+            auto ret = code{before};
+            ret += on.text;
+            ret += after;
+            return value{ ret, type };
+        };
+        //  A function of the model, whose precondition is what C++ needs
+        auto const needing = [&](std::string const& function, std::string const& what, dtype type) {
+            auto ret = code{function};
+            ret.mark_here(pos, what);
+            ret += "(";
+            ret += on.text;
+            ret += ")";
+            return value{ ret, type };
+        };
+
+        if (args.empty())
+        {
+            if (sized && name == "size")  { return around("|", "|", size_type); }
+            if (sized && name == "empty") { return around("(|", "| == 0)", bool_type); }
+            if (k == kind_of::optional && name == "has_value") { return around("", ".Opt'Some?", bool_type); }
+            if (k == kind_of::expected && name == "has_value") { return around("", ".Exp'Ok?", bool_type); }
+            if (k == kind_of::optional && name == "value") {
+                return needing("Value'Opt", "the optional might be empty", on.type.args[0]);
+            }
+            if (k == kind_of::expected && name == "value") {
+                return needing("Value'Exp", "the expected might hold an error", on.type.args[0]);
+            }
+            if (k == kind_of::expected && name == "error") {
+                return needing("Error'Exp", "the expected might hold a value", on.type.args[1]);
             }
         }
-        return expression(*n.expr, s);
+
+        if (k == kind_of::view && name == "substr" && (args.size() == 1 || args.size() == 2))
+        {
+            auto ret = code{"Substr'"};
+            ret.mark_here(pos, "the position might be past the end of the view");
+            ret += "(";
+            ret += on.text;
+            for (auto const& arg : args) {
+                ret += ", ";
+                ret += converted(expression(*arg.expr, s), size_type, pos);
+            }
+            if (args.size() == 1) {
+                ret += ", |";
+                ret += on.text;
+                ret += "|";
+            }
+            ret += ")";
+            return { ret, view_type };
+        }
+
+        refuse(pos, "'" + name + "' on " + on.type.cpp2_name() + " here");
+        return { "0", i32_type };
+    }
+
+    //  The functions of the library that can be called in an expression
+    static auto is_library_call(std::string const& name)
+        -> bool
+    {
+        return
+            name == "cpp2::forall"
+            || name == "cpp2::exists"
+            || name == "std::string"
+            || name == "std::unexpected"
+            || name.starts_with("std::bit_cast<");
+    }
+
+    auto library_call(std::string const& name, postfix_expression_node const& n, state s)
+        -> value
+    {
+        auto const  pos  = n.ops.front().op->position();
+        auto const& args = n.ops.front().expr_list->expressions;
+        if (args.size() != 1 || args.front().is_ghost) {
+            refuse(pos, "'" + name + "' with arguments like these");
+            return { "0", i32_type };
+        }
+        auto const v = expression(*args.front().expr, s);
+
+        if (name == "std::string") {
+            if (v.type.kind == kind_of::view) {
+                return { v.text, string_type };
+            }
+            return { converted(v, string_type, pos), string_type };
+        }
+        if (name == "std::unexpected") {
+            if (!v.type.is_scalar() && v.type.kind != kind_of::string && v.type.kind != kind_of::literal) {
+                refuse(pos, "std::unexpected of " + v.type.cpp2_name());
+            }
+            return { v.text, of(kind_of::unexpected, { v.type }) };
+        }
+        if (name == "std::bit_cast<u8>" && v.type == char_type) {
+            return { v.text, u8_type };
+        }
+        if (name == "std::bit_cast<char>" && v.type == u8_type) {
+            return { v.text, char_type };
+        }
+        refuse(pos, "'" + name + "' of " + v.type.cpp2_name());
+        return { "0", i32_type };
     }
 
     //  The function a name calls, translating a '==' function it first names
@@ -713,6 +1131,9 @@ class translator
         if (name == "cpp2::forall" || name == "cpp2::exists") {
             return quantifier(name == "cpp2::forall", n, s);
         }
+        if (is_library_call(name)) {
+            return library_call(name, n, s);
+        }
 
         auto const f = find_function(name);
         if (!f || f->what != kind::function) {
@@ -733,7 +1154,7 @@ class translator
             if (i > 0) {
                 ret += ", ";
             }
-            ret += converted(expression(*args[i].expr, s), p.var.type, op.op->position());
+            ret += converted(expression(*args[i].expr, s), p.var.type, op.op->position(), true);
         }
         ret += ")";
         return { ret, f->result->var.type };
@@ -755,7 +1176,7 @@ class translator
         }
         auto lo = expression(*args[0].expr, s);
         auto hi = expression(*args[1].expr, s);
-        if (lo.type.is_bool || hi.type.is_bool) {
+        if (!lo.type.is_integer() || !hi.type.is_integer()) {
             return fail("a quantifier's bound that isn't an integer");
         }
 
@@ -786,7 +1207,7 @@ class translator
         auto const& d   = *params.front()->declaration;
         auto const name = d.identifier->to_string();
         auto const written = std::get<declaration_node::an_object>(d.type)->to_string();
-        if (written != "_" && to_int_type(written) != type) {
+        if (written != "_" && to_type(written) != type) {
             return fail("a quantifier's parameter whose type isn't the bounds' " + type.name());
         }
         if (lookup(name)) {
@@ -832,6 +1253,27 @@ class translator
             if (t == "true" || t == "false") {
                 return { code{t.to_string()}, bool_type };
             }
+            if (t.type() == lexeme::CharacterLiteral) {
+                auto const bytes = literal_bytes(t.to_string(), '\'');
+                if (!bytes || bytes->size() != 1) {
+                    refuse(t.position(), "the literal " + t.to_string());
+                    return { "0", char_type };
+                }
+                return { code{std::to_string(bytes->front())}, char_type };
+            }
+            if (t.type() == lexeme::StringLiteral) {
+                auto const bytes = literal_bytes(t.to_string(), '"');
+                //  C++ stops at a zero byte, so one inside isn't what it says
+                if (!bytes || std::ranges::find(*bytes, 0) != bytes->end()) {
+                    refuse(t.position(), "the literal " + t.to_string());
+                    return { "[]", literal_type };
+                }
+                auto ret = std::string{"["};
+                for (auto const b : *bytes) {
+                    ret += (ret.size() > 1 ? ", " : "") + std::to_string(b);
+                }
+                return { code{ret + "]"}, literal_type };
+            }
             if (
                 t.type() != lexeme::DecimalLiteral
                 && t.type() != lexeme::HexadecimalLiteral
@@ -859,6 +1301,9 @@ class translator
             auto const name = std::get<primary_expression_node::id_expression>(n.expr)->to_string();
             if (name == "true" || name == "false") {
                 return { code{name}, bool_type };
+            }
+            if (name == "std::nullopt") {
+                return { code{"Opt'None"}, nothing_type };
             }
             auto const v = lookup(name);
             if (!v) {
@@ -980,7 +1425,7 @@ class translator
             return {};
         }
         auto const name = std::get<primary_expression_node::id_expression>(p.expr->expr)->to_string();
-        if (name == "cpp2::forall" || name == "cpp2::exists") {
+        if (is_library_call(name)) {
             return {};
         }
         auto const f = find_function(name);
@@ -1024,7 +1469,7 @@ class translator
 
             check_ghost_argument(args[i], p, c.position);
             if (p.pass == passing_style::in) {
-                inputs.push_back(converted(expression(arg, state::now), p.var.type, c.position));
+                inputs.push_back(converted(expression(arg, state::now), p.var.type, c.position, true));
                 continue;
             }
 
@@ -1041,6 +1486,24 @@ class translator
             outputs.push_back(v->name);
             if (p.pass == passing_style::inout) {
                 inputs.push_back(code{v->name});
+            }
+        }
+
+        //  A value passed by reference, or viewed, must not change during
+        //  the call: the callee is proved as if it couldn't
+        for (auto i = 0u; i < args.size(); ++i)
+        {
+            if (f.parameters[i].pass != passing_style::in || f.parameters[i].var.type.is_scalar()) {
+                continue;
+            }
+            auto names = identifier_finder{};
+            args[i].expr->visit(names, 0);
+            for (auto const t : names.found) {
+                for (auto j = 0u; j < args.size(); ++j) {
+                    if (f.parameters[j].pass != passing_style::in && *t == args[j].expr->to_string()) {
+                        refuse(c.position, "'" + t->to_string() + "' passed to be changed while another argument of '" + f.cpp2_name + "' refers to it");
+                    }
+                }
             }
         }
 
@@ -1072,11 +1535,33 @@ class translator
         write(c.position, text);
     }
 
+    //  What '()' makes of a modeled type
+    static auto empty_value(dtype const& type)
+        -> std::optional<std::string>
+    {
+        if (type.kind == kind_of::string || type.kind == kind_of::view || type.kind == kind_of::vector) {
+            return "[]";
+        }
+        if (type.kind == kind_of::optional) {
+            return "Opt'None";
+        }
+        return {};
+    }
+
     //  'target := value;', where the value may be a call
     template<typename Node>
-    auto assign(std::string const& target, int_type type, Node const& from, source_position pos)
+    auto assign(std::string const& target, dtype type, Node const& from, source_position pos)
         -> void
     {
+        if (from.to_string() == "()") {
+            if (auto const empty = empty_value(type)) {
+                write(pos, target + " := " + *empty + ";");
+            }
+            else {
+                refuse(pos, "'()' for " + type.cpp2_name());
+            }
+            return;
+        }
         if (auto const c = as_call(from))
         {
             if (c->callee && c->callee->result && c->callee->result->var.type == type) {
@@ -1111,7 +1596,7 @@ class translator
         auto const  name    = n.identifier->to_string();
         auto const& type_id = *std::get<declaration_node::an_object>(n.type);
         auto const  deduced = type_id.to_string() == "_";
-        auto        type    = to_int_type(type_id.to_string());
+        auto        type    = to_type(type_id.to_string());
         if (!deduced && !type) {
             refuse(pos, "the type '" + type_id.to_string() + "'");
             return;
@@ -1146,7 +1631,16 @@ class translator
         }
         auto const& e = *std::get<statement_node::expression>(n.initializer->statement)->expr;
 
-        if (auto const c = as_call(e))
+        if (e.to_string() == "()")
+        {
+            auto const empty = deduced ? std::nullopt : empty_value(*type);
+            if (!empty) {
+                refuse(pos, "'()' for this local");
+                return;
+            }
+            write(pos, var + dafny + ": " + type->name() + " := " + *empty + ";");
+        }
+        else if (auto const c = as_call(e))
         {
             if (!c->callee) {
                 return;
@@ -1166,6 +1660,14 @@ class translator
             auto v = expression(e, state::now);
             if (deduced) {
                 type = v.type;
+                if (
+                    type->kind == kind_of::literal
+                    || type->kind == kind_of::nothing
+                    || type->kind == kind_of::unexpected
+                    )
+                {
+                    refuse(pos, "a local whose type is deduced from " + type->cpp2_name());
+                }
             }
             write(pos, var + dafny + ": " + type->name() + " := " + converted(v, *type, pos) + ";");
         }
@@ -1180,6 +1682,9 @@ class translator
 
         if (n.terms.empty())
         {
+            if (push_back(*n.expr)) {
+                return;
+            }
             if (auto const c = as_call(*n.expr)) {
                 write_call(*c, {});
                 return;
@@ -1229,6 +1734,27 @@ class translator
             return;
         }
 
+        if (op == "+=" && v->type.kind == kind_of::string) {
+            if (!can_add_to(*v, term.op->position())) {
+                return;
+            }
+            auto added = expression(*term.expr, state::now);
+            if (added.type.kind == kind_of::character) {
+                auto one = code{"["};
+                one += added.text;
+                one += "]";
+                added = { one, string_type };
+            }
+            if (!added.type.is_chars()) {
+                refuse(term.op->position(), "'+=' of " + added.type.cpp2_name());
+            }
+            auto text = code{v->name + " := Append'Str(" + v->name + ", "};
+            text += added.text;
+            text += ");";
+            write(term.op->position(), text);
+            return;
+        }
+
         static auto const compound = std::set<std::string>{ "+=", "-=", "*=", "/=", "%=" };
         if (!compound.contains(op)) {
             refuse(term.op->position(), "the operator '" + op + "'");
@@ -1241,6 +1767,66 @@ class translator
             term.op->position()
         );
         write(pos, v->name + " := " + converted(result, v->type, term.op->position()) + ";");
+    }
+
+    //  Adding to a string or vector may throw, so it is only for code that
+    //  runs: the model's promise would be false in ghost code
+    auto can_add_to(variable const& v, source_position pos)
+        -> bool
+    {
+        if (!v.writable) {
+            refuse(pos, "adding to anything but a local, 'inout' or 'out' variable");
+            return false;
+        }
+        if (ghost_context || v.is_ghost || (current && current->what == kind::function)) {
+            refuse(pos, "adding to a string or vector in ghost code or a '==' function");
+            return false;
+        }
+        return true;
+    }
+
+    //  'x.push_back(e);'
+    auto push_back(logical_or_expression_node const& n)
+        -> bool
+    {
+        auto const p = n.get_postfix_expression_node();
+        if (
+            !p
+            || p->ops.size() != 2
+            || p->ops[0].op->type() != lexeme::Dot
+            || !p->ops[0].id_expr
+            || p->ops[0].id_expr->to_string() != "push_back"
+            || p->ops[1].op->type() != lexeme::LeftParen
+            || p->expr->expr.index() != primary_expression_node::id_expression
+            )
+        {
+            return false;
+        }
+        auto const  pos  = p->ops[1].op->position();
+        auto const  name = std::get<primary_expression_node::id_expression>(p->expr->expr)->to_string();
+        auto const  v    = lookup(name);
+        auto const& args = p->ops[1].expr_list->expressions;
+
+        if (
+            !v
+            || (v->type.kind != kind_of::string && v->type.kind != kind_of::vector)
+            || args.size() != 1
+            )
+        {
+            refuse(pos, "this 'push_back'");
+            return true;
+        }
+        if (!can_add_to(*v, pos)) {
+            return true;
+        }
+        auto const is_string = v->type.kind == kind_of::string;
+        auto const element   = is_string ? char_type : v->type.args[0];
+
+        auto text = code{v->name + " := " + (is_string ? "PushBack'Str" : "PushBack'Vec") + "(" + v->name + ", "};
+        text += converted(expression(*args.front().expr, state::now), element, pos);
+        text += ");";
+        write(pos, text);
+        return true;
     }
 
     //  'x++' and 'x--'
@@ -1509,12 +2095,16 @@ class translator
             return {};
         }
         auto const type_name = std::get<declaration_node::an_object>(d.type)->to_string();
-        auto const type      = to_int_type(type_name);
+        auto const type      = to_type(type_name);
         if (!type) {
             refuse(p.pos, type_name == "_" ? "a parameter without a type" : "the type '" + type_name + "'");
             return {};
         }
         auto const writable = pass == passing_style::inout || pass == passing_style::out;
+        if (writable && type->kind == kind_of::view) {
+            refuse(p.pos, "a view that can be changed");
+            return {};
+        }
         return parameter{
             name,
             { to_dafny_name(name), *type, writable, pass == passing_style::inout, pass == passing_style::out, d.is_ghost },
@@ -1574,8 +2164,8 @@ class translator
         if (auto const id = std::get_if<function_type_node::id>(&type.returns))
         {
             auto const type_name = id->type->to_string();
-            auto const t = to_int_type(type_name);
-            if (!t || id->pass != passing_style::move) {
+            auto const t = to_type(type_name);
+            if (!t || t->kind == kind_of::view || id->pass != passing_style::move) {
                 refuse(pos, "the return type '" + type_name + "'");
             }
             else {
@@ -1634,7 +2224,7 @@ class translator
 
         auto inputs  = std::string{};
         auto outputs = std::string{};
-        auto const add = [](std::string& to, std::string const& name, int_type t) {
+        auto const add = [](std::string& to, std::string const& name, dtype t) {
             to += (to.empty() ? "" : ", ") + name + ": " + t.name();
         };
         for (auto const& p : f.parameters) {
@@ -1817,6 +2407,9 @@ public:
         write("module Program {");
         indent = 1;
         write("import opened Cpp2");
+        //  The library's import joins this line afterwards: even a blank line
+        //  more can change what the solver manages to prove
+        auto const import_at = out.text.size() - 1;
         //  By index, since writing one can name another '==' function
         for (auto i = std::size_t{0}; i < to_write.size(); ++i) {
             auto const [name, is_trusted] = to_write[i];
@@ -1824,6 +2417,25 @@ public:
         }
         indent = 0;
         write("}");
+
+        //  The library's models are there only for a program that uses them:
+        //  the solver's work changes with what it is given
+        auto const program = std::string_view{out.text}.substr(import_at);
+        auto uses_models = false;
+        for (auto const name : { "char'", "Char'", "Str'", "View'", "Vec'", "Opt'", "Exp'" }) {
+            uses_models = uses_models || program.find(name) != program.npos;
+        }
+        if (uses_models)
+        {
+            out.text.insert(import_at, " import opened Cpp2'Std");
+
+            //  Nothing in the models is a place in the Cpp2
+            out.marks.push_back({ line, 0, source_position(-1, -1), {}, {} });
+            std::istringstream library{ models };
+            for (auto s = std::string{}; std::getline(library, s); ) {
+                write(s);
+            }
+        }
 
         return std::move(out);
     }

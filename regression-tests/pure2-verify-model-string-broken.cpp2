@@ -1,0 +1,13 @@
+append: (inout s: std::string, c: char)
+    post<proof>(s.size() == s$.size())
+= {
+    s.push_back(c);
+}
+
+same: () -> bool
+    post<proof>(same())
+== {
+    return std::string("ab") == "abc";
+}
+
+main: () = { }

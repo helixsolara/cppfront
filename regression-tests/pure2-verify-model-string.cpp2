@@ -1,0 +1,40 @@
+append: (inout s: std::string, c: char)
+    post<proof>(s.size() == s$.size() + 1u)
+    post<proof>(s[s.size() - 1u] == c)
+= {
+    s.push_back(c);
+}
+
+null_word: (inout s: std::string)
+    post<proof>(s.size() == s$.size() + 4u)
+= {
+    s += "null";
+}
+
+same: () -> bool
+    post<proof>(same())
+== {
+    return std::string("ab") == "ab";
+}
+
+dots: (n: i32) -> (s: std::string = ())
+    pre<proof>(0 <= n <= 100)
+    post<proof>(s.size() == n)
+    post<proof>(cpp2::forall(0u, s.size(), :(i) = s[i] != '"'))
+= {
+    i: i32 = 0;
+    while i < n next i++
+        invariant<proof>(0 <= i <= n && s.size() == i)
+        invariant<proof>(cpp2::forall(0u, s.size(), :(k) = s[k] != '"'))
+    {
+        s.push_back('.');
+    }
+    return;
+}
+
+main: () = {
+    s: std::string = "a";
+    append(s, 'b');
+    null_word(s);
+    std::cout << s << " " << same() << " " << dots(3) << "\n";
+}

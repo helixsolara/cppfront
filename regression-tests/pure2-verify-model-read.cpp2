@@ -1,0 +1,50 @@
+//  Four hexadecimal digits, read as Ena's JSON reader reads them
+digit: (c: char) -> std::optional<u32>
+    post<proof>(!digit(c).has_value() || digit(c).value() < 16u)
+== {
+    if '0' <= c <= '9' {
+        return c - '0';
+    }
+    if 'a' <= c <= 'f' {
+        return c - 'a' + 10;
+    }
+    return std::nullopt;
+}
+
+ghost pow16: (n: u32) -> u32
+    pre<proof>(n <= 4u)
+== {
+    if n == 0u { return 1u; }
+    if n == 1u { return 16u; }
+    if n == 2u { return 256u; }
+    if n == 3u { return 4096u; }
+    return 65536u;
+}
+
+read_hex4: (text: std::string_view, inout at: std::size_t) -> std::optional<u32>
+    pre<proof>(at <= text.size())
+    post<proof>(at <= text.size())
+= {
+    if at + 4u > text.size() {
+        return std::nullopt;
+    }
+    code: u32 = 0;
+    i: u32 = 0;
+    while i < 4u next i++
+        invariant<proof>(i <= 4u && at <= text.size() && text.size() - at >= 4u - i && code < pow16(i))
+    {
+        d: std::optional<u32> = digit(text[at]);
+        if !d.has_value() {
+            return std::nullopt;
+        }
+        code = code * 16u + d.value();
+        at++;
+    }
+    return code;
+}
+
+main: () = {
+    at: std::size_t = 0;
+    r: std::optional<u32> = read_hex4("01afz", at);
+    std::cout << r.value() << " " << at << "\n";
+}
