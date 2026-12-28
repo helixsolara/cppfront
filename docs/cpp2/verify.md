@@ -100,6 +100,8 @@ cursor: type = {
 - **Members** take `this` or `inout this`, or are static. A `==` member can be called in expressions and contracts. Any other call of a member is a whole statement, or the whole of an initializer, assignment or `return`.
 - **Constructors:** one `operator=: (out this, ...)` whose body only assigns data members, and `(out this, that) = { }`.
 - **In a loop** of a member that changes `this`, the invariant isn't known unless the loop says it, and a loop invariant can't use `x$`: keep a value on entry in a `ghost` local.
+- **A `trusted` member** of any type is assumed: its contracts, and the invariant, hold without its body being looked at. It is how code the verifier can't read, such as `std::format`, is called.
+- **`double`** can be a data member or a parameter, kept and passed on; nothing is known of its value, and `0.0` is the only literal.
 - **Not yet:** bases, templates, nested types, metafunctions other than `@enum`, ghost data members, comparing values of a type, and passing `this` on.
 
 ## Pure functions

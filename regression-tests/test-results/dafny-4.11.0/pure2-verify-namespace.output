@@ -1,0 +1,5 @@
+pure2-verify-namespace.cpp2... ok (all Cpp2, passes safety checks)
+
+   verified with Dafny 4.11.0: app::make, app::checker::next, app::box::operator=
+   assumed without proof (trusted): app::checker::why, app::box::fill
+exit 0

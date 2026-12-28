@@ -1,0 +1,4 @@
+pure2-verify-namespace-broken.cpp2...
+pure2-verify-namespace-broken.cpp2(10,16): error: the invariant of app'checker might not hold here
+
+exit 1

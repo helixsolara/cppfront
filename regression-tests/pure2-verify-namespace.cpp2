@@ -1,0 +1,47 @@
+//  Names in a namespace, members taken on trust, a double carried along,
+//  and a call's result converted to what is returned
+app: namespace =
+{
+    limit: i32 == 10;
+
+    box: type = {
+        value: double = 0.0;
+        count: i32 = 0;
+
+        operator=: (out this) = { }
+        operator=: (out this, that) = { }
+
+        public trusted fill: (inout this, x: double) = { value = x; count++; }
+    }
+
+    checker: type = {
+        at: i32 = 0;
+
+        invariant<proof>(0 <= at && at <= limit);
+
+        trusted why: (this) -> std::unexpected<std::string> = std::unexpected(std::string("full"));
+
+        public next: (inout this) -> std::expected<i32, std::string>
+            post<proof>(true)
+        = {
+            if at == limit {
+                return why();
+            }
+            at++;
+            return at;
+        }
+    }
+
+    make: () -> (b: box = ())
+        post<proof>(true)
+    = {
+        b.fill(0.0);
+        return;
+    }
+}
+
+main: () = {
+    c: app::checker = ();
+    std::cout << c.next().value() << "\n";
+    _ = c;
+}

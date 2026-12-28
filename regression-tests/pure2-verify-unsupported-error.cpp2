@@ -2,7 +2,7 @@
 
 text: (s: std::map<i32, i32>) -> i32 post<proof>(true) = 1;
 
-floating: (x: double) post<proof>(true) = { }
+floating: (x: float) post<proof>(true) = { }
 
 unknown: (x: i32) -> i32 post<proof>(true) = helper(x);
 

@@ -53,6 +53,7 @@ enum class kind_of : u8 {
     unexpected,     //  std::unexpected<E>, held as its E
     nothing,        //  std::nullopt
     literal,        //  a string literal
+    floating,       //  double, which can only be kept and passed on
     user,           //  a type of the program's own
     enumeration     //  an '@enum' of the program's
 };
@@ -95,6 +96,7 @@ struct dtype
         break;case kind_of::optional:   return "Opt'<" + args[0].name() + ">";
         break;case kind_of::expected:   return "Exp'<" + args[0].name() + ", " + args[1].name() + ">";
         break;case kind_of::unexpected: return args[0].name();
+        break;case kind_of::floating:   return "Double'";
         break;case kind_of::user:
               case kind_of::enumeration: return own;
         break;default:                  break;
@@ -118,6 +120,7 @@ struct dtype
         break;case kind_of::unexpected: return "std::unexpected<" + args[0].cpp2_name() + ">";
         break;case kind_of::nothing:    return "std::nullopt";
         break;case kind_of::literal:    return "a string literal";
+        break;case kind_of::floating:   return "double";
         break;case kind_of::user:
               case kind_of::enumeration: return own;
         break;default:                  return name();
@@ -179,6 +182,7 @@ inline auto to_type(std::string_view s, type_resolver const& own = {})
         {"std::int64_t", {false, 64, true}}, {"std::uint64_t", {false, 64, false}},
         {"std::size_t", {false, 64, false}},
         {"char",             char_type},
+        {"double",           dtype{ false, 64, true, kind_of::floating }},
         {"std::string",      string_type},
         {"std::string_view", view_type}
     };
@@ -250,6 +254,8 @@ inline auto literal_bytes(std::string_view s, char quote)
         }
         switch (s[i]) {
         break;case 'n':  ret.push_back('\n');
+        break;case 'b':  ret.push_back('\b');
+        break;case 'f':  ret.push_back('\f');
         break;case 't':  ret.push_back('\t');
         break;case 'r':  ret.push_back('\r');
         break;case '0':  ret.push_back(0);
@@ -574,6 +580,46 @@ class translator
 
     //  The types that opt in, whose members are all verified
     std::set<std::string>                    verified_types;
+
+    //  The namespace of what is being translated, as 'a::b', in which an
+    //  unqualified name is looked for first
+    std::string                              in_namespace;
+
+    static auto namespace_of(declaration_node const& d)
+        -> std::string
+    {
+        auto ret = std::string{};
+        for (auto p = d.parent_declaration; p && p->identifier; p = p->parent_declaration) {
+            if (p->type.index() == declaration_node::a_namespace) {
+                ret = p->identifier->to_string() + (ret.empty() ? "" : "::") + ret;
+            }
+        }
+        return ret;
+    }
+
+    //  The key a name means among those 'known' knows: in this namespace or
+    //  one around it, else as written
+    template<typename Known>
+    auto resolved(std::string const& name, Known const& known) const
+        -> std::string
+    {
+        for (auto scope = in_namespace; !scope.empty(); ) {
+            auto const full = scope + "::" + name;
+            if (known(full)) {
+                return full;
+            }
+            auto const colons = scope.rfind("::");
+            scope = colons == scope.npos ? std::string{} : scope.substr(0, colons);
+        }
+        return name;
+    }
+
+    //  Translates something declared elsewhere in its own namespace
+    auto entering(declaration_node const& d)
+    {
+        auto const was = std::exchange(in_namespace, namespace_of(d));
+        return cpp2::finally([this, was]{ in_namespace = was; });
+    }
 
     //  Whether what is being written exists for the proof only, where a
     //  method can't be called
@@ -1334,9 +1380,12 @@ class translator
     }
 
     //  The type a name means, translating it the first time
-    auto find_type(std::string const& name)
+    auto find_type(std::string const& written)
         -> type_info*
     {
+        auto const name = resolved(written, [this](std::string const& k) {
+            return types.contains(k) || type_declarations.contains(k);
+        });
         if (auto t = types.find(name); t != types.end()) {
             return t->second.failed ? nullptr : &t->second;
         }
@@ -1345,6 +1394,7 @@ class translator
             return {};
         }
         auto const& d = *declared->second;
+        auto const  scope = entering(d);
 
         //  Known before its fields, which may hold a vector of it
         auto& t = types[name];
@@ -1564,7 +1614,7 @@ class translator
             refuse(m->position(), "the overloaded member '" + name + "'");
             return {};
         }
-        if (!m->is_constexpr && !verified_types.contains(full_name(*t.decl, "::")) && name != "operator=") {
+        if (!m->is_constexpr && !m->is_trusted && !verified_types.contains(full_name(*t.decl, "::")) && name != "operator=") {
             return {};
         }
         return add_function(*m);
@@ -1687,9 +1737,12 @@ class translator
     }
 
     //  The namespace constant a name means, translating it the first time
-    auto find_constant(std::string const& name)
+    auto find_constant(std::string const& written_name)
         -> variable const*
     {
+        auto const name = resolved(written_name, [this](std::string const& k) {
+            return constants.contains(k) || constant_declarations.contains(k);
+        });
         if (auto c = constants.find(name); c != constants.end()) {
             return &c->second;
         }
@@ -1699,6 +1752,7 @@ class translator
         }
         auto const& d = *declared->second;
         constant_declarations.erase(declared);      //  so it can't name itself
+        auto const scope = entering(d);
 
         auto const& alias   = *std::get<declaration_node::an_alias>(d.type);
         auto const  written = alias.type_id ? alias.type_id->to_string() : std::string{"_"};
@@ -1720,7 +1774,7 @@ class translator
             type = v.type;
         }
 
-        auto const dafny = to_dafny_name(name);
+        auto const dafny = to_dafny_name(full_name(d, "'"));
         auto text = code{"const " + dafny + ": " + type->name() + " := "};
         text += converted(v, *type, d.position());
         constant_text.push_back({ d.position(), text });
@@ -1728,12 +1782,15 @@ class translator
     }
 
     //  The function a name calls, translating a '==' function it first names
-    auto find_function(std::string const& name)
+    auto find_function(std::string const& written)
         -> function const*
     {
-        if (lookup(name)) {
+        if (lookup(written)) {
             return {};
         }
+        auto const name = resolved(written, [this](std::string const& k) {
+            return functions.contains(k) || pure_declarations.contains(k);
+        });
         if (auto f = functions.find(name); f != functions.end()) {
             return &f->second;
         }
@@ -1753,7 +1810,8 @@ class translator
         if (!f) {
             return {};
         }
-        if (defined[f->cpp2_name] > 1) {
+        //  Constructors are sorted out by their type
+        if (defined[f->cpp2_name] > 1 && !f->constructs()) {
             refuse(decl.position(), "the overloaded function '" + f->cpp2_name + "'");
             return {};
         }
@@ -1917,6 +1975,9 @@ class translator
             auto const& t = *std::get<primary_expression_node::literal>(n.expr)->get_token();
             if (t == "true" || t == "false") {
                 return { code{t.to_string()}, bool_type };
+            }
+            if (t.type() == lexeme::FloatLiteral && t == "0.0") {
+                return { code{"Double'Zero"}, dtype{ false, 64, true, kind_of::floating } };
             }
             if (t.type() == lexeme::CharacterLiteral) {
                 auto const bytes = literal_bytes(t.to_string(), '\'');
@@ -2326,6 +2387,11 @@ class translator
                     return v->text;
                 }
             }
+            else if (t) {
+                if (auto const f = find_member(*t, "operator="); f && f->parameters.empty()) {
+                    return f->name + "()";
+                }
+            }
             return {};
         }
         if (type.kind == kind_of::string || type.kind == kind_of::view || type.kind == kind_of::vector) {
@@ -2356,8 +2422,16 @@ class translator
             if (c->callee && c->callee->result && c->callee->result->var.type == type) {
                 write_call(*c, target);
             }
+            else if (c->callee && c->callee->result) {
+                //  Into a variable of its own type, then converted
+                auto const from_type = c->callee->result->var.type;
+                auto const held = "result'" + std::to_string(++temps);
+                write("var " + held + ": " + from_type.name() + ";");
+                write_call(*c, held);
+                write(pos, target + " := " + converted({ code{held}, from_type }, type, pos) + ";");
+            }
             else if (c->callee) {
-                refuse(pos, "a call whose result isn't of exactly the variable's type");
+                refuse(pos, "a call without a result as a value");
             }
             return;
         }
@@ -2943,6 +3017,7 @@ class translator
         auto const  pos  = n.position();
         auto const& type = *std::get<declaration_node::a_function>(n.type);
         auto const  before = failed();
+        auto const  scope = entering(n);
 
         if (!n.identifier) {
             refuse(pos, "a function expression");
@@ -3070,6 +3145,7 @@ class translator
 
         current = &f;
         temps   = 0;
+        auto const scope = entering(n);
         ghost_context = f.what == kind::lemma || n.is_ghost;
         scopes.assign(1, {});
         for (auto const& p : f.parameters) {
@@ -3452,7 +3528,7 @@ public:
         //  the solver's work changes with what it is given
         auto const program = std::string_view{out.text}.substr(import_at);
         auto uses_models = false;
-        for (auto const name : { "char'", "Char'", "Str'", "View'", "Vec'", "Opt'", "Exp'", "And'", "Or'U", "Xor'" }) {
+        for (auto const name : { "char'", "Char'", "Str'", "View'", "Vec'", "Opt'", "Exp'", "And'", "Or'U", "Xor'", "Double'" }) {
             uses_models = uses_models || program.find(name) != program.npos;
         }
         if (uses_models)
