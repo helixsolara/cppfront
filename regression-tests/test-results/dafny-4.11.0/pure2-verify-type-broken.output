@@ -1,0 +1,5 @@
+pure2-verify-type-broken.cpp2...
+pure2-verify-type-broken.cpp2(15,5): error: a postcondition could not be proved on this return path (see the postcondition at line 15)
+pure2-verify-type-broken.cpp2(9,9): error: addition might overflow i32
+
+exit 1

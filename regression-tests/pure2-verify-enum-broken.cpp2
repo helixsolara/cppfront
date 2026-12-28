@@ -1,0 +1,7 @@
+json_kind: @enum type = { null_value; boolean; array; }
+
+wrong: () -> (k: json_kind = ())
+    post<proof>(k == json_kind::array)
+= { return; }
+
+main: () = { }

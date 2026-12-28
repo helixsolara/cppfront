@@ -378,6 +378,7 @@ struct proof_candidates
 
     std::vector<function>             functions;
     std::vector<declaration_node const*> constants;     //  namespace '==' objects
+    std::vector<declaration_node const*> types;         //  namespace types
     std::vector<std::size_t>          open;
     std::vector<contract_node const*> outside_functions;
 };
@@ -2933,6 +2934,10 @@ public:
         //  'name: type == value;' is an object alias
         if (n.is_object_alias() && n.identifier && n.parent_is_namespace()) {
             candidates.constants.push_back(&n);
+        }
+
+        if (n.is_type() && n.identifier && n.parent_is_namespace()) {
+            candidates.types.push_back(&n);
         }
 
         if (n.is_function() && n.has_name("old")) {

@@ -1,0 +1,53 @@
+cursor: type = {
+    size: i32 = 0;
+    at:   i32 = 0;
+
+    operator=: (out this, n: i32)
+        pre<proof>(0 <= n <= 1000)
+        post<proof>(true)
+    = {
+        size = n;
+        at = 0;
+    }
+
+    invariant<proof>(0 <= at && at <= size && size <= 1000);
+
+    public done: (this) -> bool == at == size;
+
+    public step: (inout this)
+        post<proof>(true)
+    = {
+        if at < size {
+            at++;
+        }
+    }
+
+    public rest: (inout this)
+        post<proof>(done())
+    = {
+        while !done()
+            invariant<proof>(0 <= at && at <= size && size <= 1000)
+            decreases(size - at)
+        {
+            step_once();
+        }
+    }
+
+    step_once: (inout this)
+        pre<proof>(at < size)
+        post<proof>(at == at$ + 1 && size == size$)
+    = {
+        at++;
+    }
+}
+
+run: () -> bool
+    post<proof>(true)
+= {
+    c: cursor = cursor(3);
+    c.step();
+    c.rest();
+    return c.done();
+}
+
+main: () = std::cout << run() << "\n";

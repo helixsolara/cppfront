@@ -1,0 +1,25 @@
+cursor: type = {
+    size: i32 = 3;
+    at:   i32 = 0;
+
+    invariant<proof>(0 <= at && at <= size && size <= 1000);
+
+    public overrun: (inout this)
+        post<proof>(true)
+    = {
+        at = size + 1;
+    }
+
+    public bad_start: (inout this)
+        post<proof>(true)
+    = {
+        at = -1;
+        helper();
+    }
+
+    helper: (inout this)
+        post<proof>(true)
+    = { }
+}
+
+main: () = { }

@@ -1,0 +1,20 @@
+counter: type = {
+    value: i32 = 0;
+
+    public get: (this) -> i32 == value;
+
+    public bump: (inout this)
+        post<proof>(true)
+    = {
+        value++;
+    }
+}
+
+forgets: (inout c: counter)
+    pre<proof>(c.get() < 100)
+    post<proof>(c.get() < 100)
+= {
+    c.bump();
+}
+
+main: () = { }

@@ -52,7 +52,9 @@ enum class kind_of : u8 {
     character, string, view, vector, optional, expected,
     unexpected,     //  std::unexpected<E>, held as its E
     nothing,        //  std::nullopt
-    literal         //  a string literal
+    literal,        //  a string literal
+    user,           //  a type of the program's own
+    enumeration     //  an '@enum' of the program's
 };
 
 struct dtype
@@ -62,6 +64,8 @@ struct dtype
     bool               is_signed = true;
     kind_of            kind      = kind_of::scalar;
     std::vector<dtype> args      = {};
+    std::string        own       = {};      //  a program type's Dafny name
+    bool               has_view  = false;   //  a program type holding a view
 
     auto operator==(dtype const&) const -> bool = default;
 
@@ -91,6 +95,8 @@ struct dtype
         break;case kind_of::optional:   return "Opt'<" + args[0].name() + ">";
         break;case kind_of::expected:   return "Exp'<" + args[0].name() + ", " + args[1].name() + ">";
         break;case kind_of::unexpected: return args[0].name();
+        break;case kind_of::user:
+              case kind_of::enumeration: return own;
         break;default:                  break;
         }
         if (is_bool) {
@@ -112,6 +118,8 @@ struct dtype
         break;case kind_of::unexpected: return "std::unexpected<" + args[0].cpp2_name() + ">";
         break;case kind_of::nothing:    return "std::nullopt";
         break;case kind_of::literal:    return "a string literal";
+        break;case kind_of::user:
+              case kind_of::enumeration: return own;
         break;default:                  return name();
         }
     }
@@ -151,7 +159,9 @@ inline auto of(kind_of kind, std::vector<dtype> args)
 
 //  A type as cppfront writes it back: exactly these, without qualifiers,
 //  allocators or aliases
-inline auto to_type(std::string_view s)
+using type_resolver = std::function<std::optional<dtype>(std::string_view)>;
+
+inline auto to_type(std::string_view s, type_resolver const& own = {})
     -> std::optional<dtype>
 {
     static auto const types = std::map<std::string_view, dtype>{
@@ -178,7 +188,7 @@ inline auto to_type(std::string_view s)
 
     auto const open = s.find('<');
     if (open == s.npos || !s.ends_with(">")) {
-        return {};
+        return own ? own(s) : std::nullopt;
     }
     auto const name   = s.substr(0, open);
     auto const inside = s.substr(open + 1, s.size() - open - 2);
@@ -198,9 +208,9 @@ inline auto to_type(std::string_view s)
         auto part = inside.substr(from, i - from);
         while (part.starts_with(" ")) { part.remove_prefix(1); }
         while (part.ends_with(" "))   { part.remove_suffix(1); }
-        auto const arg = to_type(part);
+        auto const arg = to_type(part, own);
         //  A view inside another value could outlive what it views
-        if (!arg || arg->kind == kind_of::view || arg->kind == kind_of::unexpected) {
+        if (!arg || arg->has_view || arg->kind == kind_of::view || arg->kind == kind_of::unexpected) {
             return {};
         }
         args.push_back(*arg);
@@ -354,7 +364,7 @@ inline auto to_dafny_name(std::string_view name)
     -> std::string
 {
     static auto const reserved = std::set<std::string_view>{
-        "abstract", "allocated", "as", "assert", "assume", "bool", "break",
+        "abstract", "allocated", "array", "as", "assert", "assume", "bool", "break",
         "by", "calc", "case", "char", "class", "codatatype", "const",
         "constructor", "continue", "datatype", "decreases", "else", "ensures",
         "exists", "expect", "export", "extends", "false", "for", "forall",
@@ -494,6 +504,7 @@ class translator
         bool        is_inout = false;
         bool        is_out   = false;
         bool        is_ghost = false;
+        std::string on_entry = {};      //  how a field's value on entry is written
     };
 
     struct parameter {
@@ -513,6 +524,37 @@ class translator
         std::string              name;
         std::vector<parameter>   parameters;
         std::optional<parameter> result;
+        std::string              owner     = {};            //  the type of a member
+        bool                     has_this  = false;
+        passing_style            this_pass = passing_style::in;
+
+        auto changes_this() const -> bool {
+            return has_this && this_pass == passing_style::inout;
+        }
+        auto constructs() const -> bool {
+            return has_this && this_pass == passing_style::out;
+        }
+    };
+
+    struct field {
+        std::string             cpp2_name;
+        std::string             name;
+        dtype                   type;
+        declaration_node const* decl = {};
+        bool                    is_public = false;
+    };
+
+    struct type_info {
+        declaration_node const*                        decl = {};
+        dtype                                          type;
+        bool                                           failed = false;
+        std::vector<std::string>                       enumerators;
+        std::vector<field>                             fields;
+        std::map<std::string, declaration_node const*> members;
+        std::set<std::string>                          overloaded;
+        declaration_node const*                        constructor = {};
+        std::vector<contract_node*>                    invariants;
+        std::vector<std::pair<source_position, code>>  text;
     };
 
     translation                              out;
@@ -526,6 +568,12 @@ class translator
     //  For each loop being written, what 'continue' is: its own, or leaving
     //  the block before 'next'
     std::vector<std::string>                 loops;
+
+    //  What a member that changes 'this' does before returning
+    std::function<code()>                    at_return;
+
+    //  The types that opt in, whose members are all verified
+    std::set<std::string>                    verified_types;
 
     //  Whether what is being written exists for the proof only, where a
     //  method can't be called
@@ -544,6 +592,12 @@ class translator
     std::map<std::string, declaration_node const*>      constant_declarations;
     std::map<std::string, variable>                     constants;
     std::vector<std::pair<source_position, code>>       constant_text;
+
+    //  The program's types: those declared, those used so far, and the
+    //  order they were used in
+    std::map<std::string, declaration_node const*>      type_declarations;
+    std::map<std::string, type_info>                    types;
+    std::vector<std::string>                            used_types;
     std::vector<std::pair<std::string, bool>>           to_write;
     std::map<std::string, int>                          defined;
 
@@ -839,6 +893,7 @@ class translator
                 (a.type.is_chars() && b.type.is_chars()
                     && (a.type.kind != kind_of::literal || b.type.kind != kind_of::literal))
                 || (a.type.kind == kind_of::character && b.type.kind == kind_of::character)
+                || (a.type.kind == kind_of::enumeration && a.type == b.type)
                 )
             {
                 return infix(bool_type);
@@ -991,8 +1046,34 @@ class translator
         auto next = std::size_t{0};
         auto ret  = value{};
 
+        auto const is_this =
+            n.expr->expr.index() == primary_expression_node::id_expression
+            && std::get<primary_expression_node::id_expression>(n.expr->expr)->to_string() == "this";
+
+        //  'this.f' is the field 'f'
+        if (
+            is_this
+            && !n.ops.empty()
+            && n.ops.front().op->type() == lexeme::Dot
+            && n.ops.front().id_expr
+            && (n.ops.size() == 1 || n.ops[1].op->type() != lexeme::LeftParen)
+            && lookup(n.ops.front().id_expr->to_string())
+            )
+        {
+            auto const v = lookup(n.ops.front().id_expr->to_string());
+            auto name = v->name;
+            next = 1;
+            if (n.ops.size() > 1 && n.ops[1].op->type() == lexeme::Dollar) {
+                name = in_lambda || v->on_entry.empty() ? v->name : v->on_entry;
+                next = 2;
+            }
+            else if (s == state::on_entry && !v->on_entry.empty()) {
+                name = v->on_entry;
+            }
+            ret = { code{name}, v->type };
+        }
         //  'x$' and 'old(x)' are the value of 'x' on entry
-        if (!n.ops.empty() && n.ops.front().op->type() == lexeme::Dollar) {
+        else if (!n.ops.empty() && n.ops.front().op->type() == lexeme::Dollar) {
             ret  = expression(*n.expr, in_lambda ? s : state::on_entry);
             next = 1;
         }
@@ -1037,6 +1118,14 @@ class translator
                 auto const& call = n.ops[next + 1];
                 ret = member_call(ret, op.id_expr->to_string(), *call.expr_list, call.op->position(), s);
                 next += 2;
+            }
+            else if (op.op->type() == lexeme::Dot && op.id_expr) {
+                ret = field_of(ret, op.id_expr->to_string(), op.op->position());
+                ++next;
+            }
+            else if (op.op->type() == lexeme::Dollar) {
+                refuse(op.op->position(), "'$' after a member");
+                return { "0", i32_type };
             }
             else {
                 refuse(op.op->position(), "a member access or call like this inside an expression");
@@ -1084,6 +1173,16 @@ class translator
     {
         auto const  k    = on.type.kind;
         auto const& args = list.expressions;
+
+        if (k == kind_of::user) {
+            auto const t = type_named(on.type);
+            auto const f = t ? find_member(*t, name) : nullptr;
+            if (!f || f->what != kind::function) {
+                refuse(pos, "a call of '" + name + "' on " + on.type.cpp2_name() + " inside an expression");
+                return { "0", i32_type };
+            }
+            return pure_member_call(*f, &on.text, list, pos, s);
+        }
         auto const  sized = k == kind_of::string || k == kind_of::view || k == kind_of::vector;
 
         auto const around = [&](std::string const& before, std::string const& after, dtype type) {
@@ -1201,6 +1300,392 @@ class translator
         return { "0", i32_type };
     }
 
+    auto type_of(std::string_view written)
+        -> std::optional<dtype>
+    {
+        return to_type(written, [this](std::string_view name) -> std::optional<dtype> {
+            if (auto const t = find_type(std::string{name})) {
+                return t->type;
+            }
+            return {};
+        });
+    }
+
+    static auto is_enum(declaration_node const& d)
+        -> bool
+    {
+        return d.metafunctions.size() == 1 && d.metafunctions.front()->to_string() == "enum";
+    }
+
+    //  The declarations inside a type
+    static auto members_of(declaration_node const& d)
+        -> std::vector<declaration_node const*>
+    {
+        auto ret = std::vector<declaration_node const*>{};
+        if (d.initializer && d.initializer->is_compound()) {
+            auto const& body = *std::get<statement_node::compound>(d.initializer->statement);
+            for (auto const& s : body.statements) {
+                if (s->statement.index() == statement_node::declaration) {
+                    ret.push_back(&*std::get<statement_node::declaration>(s->statement));
+                }
+            }
+        }
+        return ret;
+    }
+
+    //  The type a name means, translating it the first time
+    auto find_type(std::string const& name)
+        -> type_info*
+    {
+        if (auto t = types.find(name); t != types.end()) {
+            return t->second.failed ? nullptr : &t->second;
+        }
+        auto const declared = type_declarations.find(name);
+        if (declared == type_declarations.end()) {
+            return {};
+        }
+        auto const& d = *declared->second;
+
+        //  Known before its fields, which may hold a vector of it
+        auto& t = types[name];
+        t.decl     = &d;
+        t.type     = dtype{ false, 0, false, kind_of::user };
+        t.type.own = to_dafny_name(full_name(d, "'"));
+        used_types.push_back(name);
+
+        auto const fail = [&](source_position pos, std::string const& what) {
+            refuse(pos, what);
+            t.failed = true;
+            return nullptr;
+        };
+
+        if (d.template_parameters || d.requires_clause_expression) {
+            return fail(d.position(), "the template '" + name + "'");
+        }
+
+        if (is_enum(d))
+        {
+            t.type.kind = kind_of::enumeration;
+            auto text = std::string{"datatype " + t.type.own + " ="};
+            for (auto const m : members_of(d)) {
+                if ((m->is_object() || m->is_object_alias()) && m->identifier && m->identifier->to_string() != "_value") {
+                    t.enumerators.push_back(m->identifier->to_string());
+                    text += (t.enumerators.size() > 1 ? " | " : " ") + to_dafny_name(t.enumerators.back());
+                }
+            }
+            t.text.push_back({ d.position(), text });
+            return &t;
+        }
+
+        if (!d.metafunctions.empty()) {
+            return fail(d.position(), "a type with a metafunction other than '@enum'");
+        }
+
+        t.invariants = const_cast<declaration_node&>(d).get_type_invariants();
+
+        for (auto const m : members_of(d))
+        {
+            if (!m->identifier) {
+                return fail(m->position(), "this member");
+            }
+            auto const member = m->identifier->to_string();
+            if (member == "this") {
+                return fail(m->position(), "a base type");
+            }
+            if (m->is_function()) {
+                if (member == "operator=") {
+                    auto const& params = std::get<declaration_node::a_function>(m->type)->parameters->parameters;
+                    if (params.size() == 2 && params[1]->declaration->identifier->to_string() == "that") {
+                        if (params[1]->pass != passing_style::in || !copies_nothing_else(*m)) {
+                            return fail(m->position(), "a copy or move that does more than copy");
+                        }
+                        continue;
+                    }
+                    if (t.constructor || params.empty() || params[0]->pass != passing_style::out) {
+                        return fail(m->position(), "more than one constructor, or an assignment operator,");
+                    }
+                    t.constructor = m;
+                }
+                else if (!t.members.emplace(member, m).second) {
+                    t.overloaded.insert(member);
+                }
+                continue;
+            }
+            if (!m->is_object()) {
+                return fail(m->position(), "a nested type or alias");
+            }
+            auto const written = std::get<declaration_node::an_object>(m->type)->to_string();
+            auto const type    = type_of(written);
+            if (!type || type->kind == kind_of::unexpected) {
+                return fail(m->position(), "the type '" + written + "'");
+            }
+            if (m->is_ghost) {
+                return fail(m->position(), "a ghost data member");
+            }
+            auto const is_public = m->access == accessibility::public_;
+            if (is_public && !t.invariants.empty()) {
+                return fail(m->position(), "a public data member of a type with an invariant");
+            }
+            t.fields.push_back({ member, to_dafny_name(member), *type, m, is_public });
+            t.type.has_view = t.type.has_view || type->kind == kind_of::view || type->has_view;
+        }
+
+        write_type(t);
+        return &t;
+    }
+
+    static auto copies_nothing_else(declaration_node const& d)
+        -> bool
+    {
+        return
+            d.initializer
+            && d.initializer->is_compound()
+            && std::get<statement_node::compound>(d.initializer->statement)->statements.empty();
+    }
+
+    //  'datatype T = T(fields)', and with an invariant the values of it for
+    //  which the invariant holds
+    auto write_type(type_info& t)
+        -> void
+    {
+        auto const name = t.type.own;
+        auto       body = std::string{};
+        for (auto const& f : t.fields) {
+            body += (body.empty() ? "" : ", ") + f.name + ": " + f.type.name();
+        }
+        auto const raw = t.invariants.empty() ? name : name + "'raw";
+        t.text.push_back({ t.decl->position(),
+            "datatype " + raw + " = " + name + (body.empty() ? "" : "(" + body + ")") });
+
+        if (t.invariants.empty()) {
+            return;
+        }
+
+        auto const locals = std::exchange(scopes, {});
+        scopes.emplace_back();
+        for (auto const& f : t.fields) {
+            scopes.back()[f.cpp2_name] = variable{ "this'." + f.name, f.type };
+        }
+        auto text = code{"type " + name + " = this': " + raw + " | "};
+        auto first = true;
+        for (auto const c : t.invariants) {
+            if (!first) {
+                text += " && ";
+            }
+            first = false;
+            check_flags(*c);
+            auto const v = expression(*c->condition, state::now);
+            if (!v.type.is_bool) {
+                refuse(c->position(), "a contract condition that is not bool");
+            }
+            text.mark_here(c->position(), note_of(*c));
+            text += "(";
+            text += v.text;
+            text += ")";
+        }
+        text += " witness *";
+        scopes = locals;
+        t.text.push_back({ t.decl->position(), text });
+    }
+
+    //  'T(f, g)' from the fields' texts
+    static auto construction(type_info const& t, std::vector<code> const& values, source_position pos)
+        -> code
+    {
+        auto ret = code{};
+        ret.mark_here(pos, "the invariant of " + t.type.own + " might not hold here");
+        ret += t.type.own;
+        if (!values.empty()) {
+            ret += "(";
+            for (auto i = 0u; i < values.size(); ++i) {
+                if (i > 0) {
+                    ret += ", ";
+                }
+                ret += values[i];
+            }
+            ret += ")";
+        }
+        return ret;
+    }
+
+    //  A field's initializer, read where nothing else is in sight
+    auto initializer_of(field const& f)
+        -> std::optional<code>
+    {
+        auto const& d = *f.decl;
+        if (!d.initializer || !d.initializer->is_expression()) {
+            return {};
+        }
+        auto const& e = *std::get<statement_node::expression>(d.initializer->statement)->expr;
+        auto const locals = std::exchange(scopes, {});
+        auto ret = std::optional<code>{};
+        if (e.to_string() == "()") {
+            if (auto const empty = empty_value(f.type)) {
+                ret = code{*empty};
+            }
+        }
+        else {
+            ret = converted(expression(e, state::now), f.type, d.position());
+        }
+        scopes = locals;
+        return ret;
+    }
+
+    //  'T()' of a type without a constructor
+    auto default_of(type_info const& t)
+        -> std::optional<code>
+    {
+        auto values = std::vector<code>{};
+        for (auto const& f : t.fields) {
+            auto v = initializer_of(f);
+            if (!v) {
+                return {};
+            }
+            values.push_back(*v);
+        }
+        return construction(t, values, t.decl->position());
+    }
+
+    //  The member of a type by name, translating a '==' one it first names
+    auto find_member(type_info& t, std::string const& name)
+        -> function const*
+    {
+        auto const key = full_name(*t.decl, "::") + "::" + name;
+        if (auto f = functions.find(key); f != functions.end()) {
+            return &f->second;
+        }
+        auto const m = name == "operator="
+            ? t.constructor
+            : t.members.contains(name) ? t.members.at(name) : nullptr;
+        if (!m) {
+            return {};
+        }
+        if (t.overloaded.contains(name)) {
+            refuse(m->position(), "the overloaded member '" + name + "'");
+            return {};
+        }
+        if (!m->is_constexpr && !verified_types.contains(full_name(*t.decl, "::")) && name != "operator=") {
+            return {};
+        }
+        return add_function(*m);
+    }
+
+    //  'T(arguments)' and 'T()'
+    auto construct(type_info& t, expression_list_node const& list, source_position pos, state s)
+        -> value
+    {
+        auto const& args = list.expressions;
+        if (!t.constructor) {
+            if (!args.empty()) {
+                refuse(pos, "constructing " + t.type.own + " from arguments");
+                return { "0", t.type };
+            }
+            if (auto v = default_of(t)) {
+                return { *v, t.type };
+            }
+            refuse(pos, "constructing " + t.type.own + ", whose members don't all have a value");
+            return { "0", t.type };
+        }
+        auto const f = find_member(t, "operator=");
+        if (!f || args.size() != f->parameters.size()) {
+            refuse(pos, "constructing " + t.type.own + " like this");
+            return { "0", t.type };
+        }
+        auto ret = code{f->name};
+        ret.mark_here(pos, "a precondition of the constructor of " + t.type.own + " might not hold here", f->cpp2_name);
+        ret += "(";
+        for (auto i = 0u; i < args.size(); ++i) {
+            if (i > 0) {
+                ret += ", ";
+            }
+            //  Not as an argument: the value made may keep what it views
+            ret += converted(expression(*args[i].expr, s), f->parameters[i].var.type, pos);
+        }
+        ret += ")";
+        return { ret, t.type };
+    }
+
+    auto type_named(dtype const& type)
+        -> type_info*
+    {
+        for (auto& [name, t] : types) {
+            if (t.type.own == type.own) {
+                return &t;
+            }
+        }
+        return {};
+    }
+
+    //  The type whose member is being written
+    auto owner()
+        -> type_info*
+    {
+        return current && !current->owner.empty() ? find_type(current->owner) : nullptr;
+    }
+
+    //  A call of a '==' member, which is an expression
+    auto pure_member_call(
+        function const&             f,
+        code const*                 receiver,
+        expression_list_node const& list,
+        source_position             pos,
+        state                       s
+    )
+        -> value
+    {
+        auto const& args = list.expressions;
+        if (args.size() != f.parameters.size()) {
+            refuse(pos, "a call of '" + f.cpp2_name + "' with that number of arguments");
+            return { "0", f.result->var.type };
+        }
+        auto ret = code{f.name};
+        ret.mark_here(pos, "a precondition of '" + f.cpp2_name + "' might not hold here", f.cpp2_name);
+        ret += "(";
+        auto first = true;
+        if (f.has_this) {
+            if (!receiver) {
+                refuse(pos, "a call of '" + f.cpp2_name + "' without an object");
+                return { "0", f.result->var.type };
+            }
+            ret += *receiver;
+            first = false;
+        }
+        for (auto i = 0u; i < args.size(); ++i) {
+            check_ghost_argument(args[i], f.parameters[i], pos);
+            if (!first) {
+                ret += ", ";
+            }
+            first = false;
+            ret += converted(expression(*args[i].expr, s), f.parameters[i].var.type, pos, true);
+        }
+        ret += ")";
+        return { ret, f.result->var.type };
+    }
+
+    //  'x.f', a field read from outside its type
+    auto field_of(value const& on, std::string const& name, source_position pos)
+        -> value
+    {
+        if (on.type.kind == kind_of::user) {
+            if (auto const t = type_named(on.type)) {
+                for (auto const& f : t->fields) {
+                    if (f.cpp2_name != name) {
+                        continue;
+                    }
+                    auto const mine = owner() == t;
+                    if (!f.is_public && !mine) {
+                        break;
+                    }
+                    auto ret = on.text;
+                    ret += "." + f.name;
+                    return { ret, f.type };
+                }
+            }
+        }
+        refuse(pos, "'." + name + "' on " + on.type.cpp2_name() + " here");
+        return { "0", i32_type };
+    }
+
     //  The namespace constant a name means, translating it the first time
     auto find_constant(std::string const& name)
         -> variable const*
@@ -1300,6 +1785,19 @@ class translator
         }
         if (is_library_call(name)) {
             return library_call(name, n, s);
+        }
+        if (auto const t = owner(); t && !lookup(name) && t->members.contains(name)) {
+            auto const f = find_member(*t, name);
+            if (!f || f->what != kind::function) {
+                refuse(op.op->position(), "a call of '" + name + "' inside an expression");
+                return { "0", i32_type };
+            }
+            auto const self = lookup("this");
+            auto const receiver = self ? code{self->name} : code{};
+            return pure_member_call(*f, self ? &receiver : nullptr, *op.expr_list, op.op->position(), s);
+        }
+        if (auto const t = find_type(name); t && !lookup(name)) {
+            return construct(*t, *op.expr_list, op.op->position(), s);
         }
 
         auto const f = find_function(name);
@@ -1474,6 +1972,13 @@ class translator
             }
             auto const v = lookup(name);
             if (!v) {
+                if (auto const colons = name.rfind("::"); colons != name.npos) {
+                    auto const t = find_type(name.substr(0, colons));
+                    auto const e = name.substr(colons + 2);
+                    if (t && std::ranges::find(t->enumerators, e) != t->enumerators.end()) {
+                        return { code{t->type.own + "." + to_dafny_name(e)}, t->type };
+                    }
+                }
                 if (auto const c = find_constant(name)) {
                     return { code{c->name}, c->type };
                 }
@@ -1481,6 +1986,9 @@ class translator
                 return { "0", i32_type };
             }
             if (s == state::on_entry) {
+                if (!v->on_entry.empty()) {
+                    return { code{v->on_entry}, v->type };
+                }
                 if (v->is_out) {
                     refuse(n.position(), "the value on entry of '" + name + "', which has none,");
                 }
@@ -1560,6 +2068,7 @@ class translator
         function const*                 callee;
         expression_list_node const*     arguments;
         source_position                 position;
+        std::string                     receiver = {};  //  a member's object: a name or 'this'
     };
 
     //  The expression as one call of a named function, if it is that
@@ -1586,6 +2095,40 @@ class translator
             return {};
         }
         auto const& p = *n.expr->expr;
+
+        //  'x.m(...)' of a member that isn't '=='
+        if (
+            p.ops.size() == 2
+            && p.ops[0].op->type() == lexeme::Dot
+            && p.ops[0].id_expr
+            && p.ops[1].op->type() == lexeme::LeftParen
+            && p.expr->expr.index() == primary_expression_node::id_expression
+            )
+        {
+            auto const object = std::get<primary_expression_node::id_expression>(p.expr->expr)->to_string();
+            auto const member = p.ops[0].id_expr->to_string();
+            auto const v = lookup(object);
+            auto t = static_cast<type_info*>(nullptr);
+            if (object == "this") {
+                t = owner();
+            }
+            else if (v && v->type.kind == kind_of::user) {
+                t = type_named(v->type);
+            }
+            if (!t) {
+                return {};      //  a member of a library type, an expression
+            }
+            auto const f = find_member(*t, member);
+            if (!f) {
+                refuse(p.position(), "a call of the unverified member '" + member + "'");
+                return call{ nullptr, nullptr, p.position() };
+            }
+            if (f->what == kind::function) {
+                return {};
+            }
+            return call{ f, p.ops[1].expr_list.get(), p.ops[1].op->position(), object };
+        }
+
         if (
             p.ops.size() != 1
             || p.ops.front().op->type() != lexeme::LeftParen
@@ -1597,6 +2140,20 @@ class translator
         auto const name = std::get<primary_expression_node::id_expression>(p.expr->expr)->to_string();
         if (is_library_call(name)) {
             return {};
+        }
+        if (auto const t = owner(); t && !lookup(name) && t->members.contains(name)) {
+            auto const f = find_member(*t, name);
+            if (!f) {
+                refuse(p.position(), "a call of the unverified member '" + name + "'");
+                return call{ nullptr, nullptr, p.position() };
+            }
+            if (f->what == kind::function) {
+                return {};
+            }
+            return call{ f, p.ops.front().expr_list.get(), p.ops.front().op->position(), f->has_this ? "this" : "" };
+        }
+        if (find_type(name) && !lookup(name)) {
+            return {};          //  a value being made
         }
         auto const f = find_function(name);
         if (!f) {
@@ -1632,6 +2189,47 @@ class translator
         auto inputs  = std::vector<code>{};
         auto outputs = std::vector<std::string>{};
 
+        //  The object a member is called on, which it may change
+        auto changed  = std::set<std::string>{};
+        auto new_this = std::string{};
+        if (f.has_this)
+        {
+            auto const v = lookup(c.receiver);
+            if (!v) {
+                refuse(c.position, "a call of '" + f.cpp2_name + "' on this");
+                return;
+            }
+            auto self = code{};
+            self.mark_here(c.position, "the invariant of " + f.owner + " might not hold at this call");
+            self += v->name;
+            inputs.push_back(self);
+            if (f.changes_this())
+            {
+                if (c.receiver == "this") {
+                    auto const t = owner();
+                    if (!current->changes_this() || !t) {
+                        refuse(c.position, "a member that changes this, called from one that doesn't,");
+                        return;
+                    }
+                    new_this = "this'" + std::to_string(++temps);
+                    write("var " + new_this + ": " + v->type.name() + ";");
+                    outputs.push_back(new_this);
+                    changed.insert("this");
+                    for (auto const& x : t->fields) {
+                        changed.insert(x.cpp2_name);
+                    }
+                }
+                else {
+                    if (!v->writable) {
+                        refuse(c.position, "a member that changes an object that can't be changed");
+                        return;
+                    }
+                    outputs.push_back(v->name);
+                    changed.insert(c.receiver);
+                }
+            }
+        }
+
         for (auto i = 0u; i < args.size(); ++i)
         {
             auto const& p    = f.parameters[i];
@@ -1661,6 +2259,11 @@ class translator
 
         //  A value passed by reference, or viewed, must not change during
         //  the call: the callee is proved as if it couldn't
+        for (auto i = 0u; i < args.size(); ++i) {
+            if (f.parameters[i].pass != passing_style::in) {
+                changed.insert(args[i].expr->to_string());
+            }
+        }
         for (auto i = 0u; i < args.size(); ++i)
         {
             if (f.parameters[i].pass != passing_style::in || f.parameters[i].var.type.is_scalar()) {
@@ -1669,10 +2272,8 @@ class translator
             auto names = identifier_finder{};
             args[i].expr->visit(names, 0);
             for (auto const t : names.found) {
-                for (auto j = 0u; j < args.size(); ++j) {
-                    if (f.parameters[j].pass != passing_style::in && *t == args[j].expr->to_string()) {
-                        refuse(c.position, "'" + t->to_string() + "' passed to be changed while another argument of '" + f.cpp2_name + "' refers to it");
-                    }
+                if (changed.contains(t->to_string())) {
+                    refuse(c.position, "'" + t->to_string() + "' passed to be changed while another argument of '" + f.cpp2_name + "' refers to it");
                 }
             }
         }
@@ -1703,12 +2304,30 @@ class translator
         }
         text += ");";
         write(c.position, text);
+
+        if (!new_this.empty()) {
+            for (auto const& x : owner()->fields) {
+                write(x.name + " := " + new_this + "." + x.name + ";");
+            }
+        }
     }
 
     //  What '()' makes of a modeled type
-    static auto empty_value(dtype const& type)
+    auto empty_value(dtype const& type)
         -> std::optional<std::string>
     {
+        if (type.kind == kind_of::enumeration || type.kind == kind_of::user) {
+            auto const t = type_named(type);
+            if (t && type.kind == kind_of::enumeration && !t->enumerators.empty()) {
+                return type.own + "." + to_dafny_name(t->enumerators.front());
+            }
+            if (t && !t->constructor) {
+                if (auto const v = default_of(*t)) {
+                    return v->text;
+                }
+            }
+            return {};
+        }
         if (type.kind == kind_of::string || type.kind == kind_of::view || type.kind == kind_of::vector) {
             return "[]";
         }
@@ -1766,7 +2385,7 @@ class translator
         auto const  name    = n.identifier->to_string();
         auto const& type_id = *std::get<declaration_node::an_object>(n.type);
         auto const  deduced = type_id.to_string() == "_";
-        auto        type    = to_type(type_id.to_string());
+        auto        type    = type_of(type_id.to_string());
         if (!deduced && !type) {
             refuse(pos, "the type '" + type_id.to_string() + "'");
             return;
@@ -2119,6 +2738,9 @@ class translator
     {
         auto const pos = n.position();
         if (!n.expression) {
+            if (at_return) {
+                write(at_return());
+            }
             write(pos, "return;");
             return;
         }
@@ -2127,6 +2749,9 @@ class translator
             return;
         }
         assign(current->result->var.name, current->result->var.type, *n.expression, pos);
+        if (at_return) {
+            write(at_return());
+        }
         write(pos, "return;");
     }
 
@@ -2295,7 +2920,7 @@ class translator
             return {};
         }
         auto const type_name = std::get<declaration_node::an_object>(d.type)->to_string();
-        auto const type      = to_type(type_name);
+        auto const type      = type_of(type_name);
         if (!type) {
             refuse(p.pos, type_name == "_" ? "a parameter without a type" : "the type '" + type_name + "'");
             return {};
@@ -2323,11 +2948,16 @@ class translator
             refuse(pos, "a function expression");
             return {};
         }
-        for (auto p = n.parent_declaration; p; p = p->parent_declaration) {
+        auto const member = n.parent_declaration && n.parent_declaration->is_type();
+        for (auto p = member ? n.parent_declaration->parent_declaration : n.parent_declaration; p; p = p->parent_declaration) {
             if (p->type.index() != declaration_node::a_namespace) {
-                refuse(pos, "a function inside a type or another function");
+                refuse(pos, "a function inside another function or a nested type");
                 return {};
             }
+        }
+        if (member && (n.is_ghost || !find_type(full_name(*n.parent_declaration, "::")))) {
+            refuse(pos, n.is_ghost ? "a ghost member" : "a member of this type");
+            return {};
         }
         if (n.template_parameters || n.requires_clause_expression) { refuse(pos, "a template"); }
         if (type.throws)            { refuse(pos, "a 'throws' function"); }
@@ -2340,9 +2970,30 @@ class translator
         if (n.parent_declaration) {
             f.name = full_name(n, "'");
         }
+        if (member) {
+            f.owner = full_name(*n.parent_declaration, "::");
+            f.name  = find_type(f.owner)->type.own + "'" + to_dafny_name(n.identifier->to_string());
+            if (n.has_name("operator=")) {
+                f.name = find_type(f.owner)->type.own + "'new";
+                f.what = kind::function;
+            }
+        }
 
         for (auto const& p : type.parameters->parameters)
         {
+            if (member && p->declaration->identifier->to_string() == "this") {
+                f.has_this  = true;
+                f.this_pass = p->pass;
+                if (
+                    (p->pass != passing_style::in && p->pass != passing_style::inout && p->pass != passing_style::out)
+                    || (p->pass == passing_style::out) != n.has_name("operator=")
+                    || (p->pass != passing_style::in && f.what == kind::function && !n.has_name("operator="))
+                    )
+                {
+                    refuse(p->pos, "'this' passed like this");
+                }
+                continue;
+            }
             if (
                 p->pass != passing_style::in
                 && p->pass != passing_style::inout
@@ -2364,8 +3015,8 @@ class translator
         if (auto const id = std::get_if<function_type_node::id>(&type.returns))
         {
             auto const type_name = id->type->to_string();
-            auto const t = to_type(type_name);
-            if (!t || t->kind == kind_of::view || id->pass != passing_style::move) {
+            auto const t = type_of(type_name);
+            if (!t || t->kind == kind_of::view || t->has_view || id->pass != passing_style::move) {
                 refuse(pos, "the return type '" + type_name + "'");
             }
             else {
@@ -2382,7 +3033,10 @@ class translator
             }
         }
 
-        if (f.what == kind::function)
+        if (f.constructs()) {
+            f.result = parameter{ "", { "result'", find_type(f.owner)->type, true, false, true }, passing_style::out };
+        }
+        else if (f.what == kind::function)
         {
             if (!f.result || !f.result->cpp2_name.empty()) {
                 refuse(pos, "a '==' function without a single unnamed result");
@@ -2421,12 +3075,56 @@ class translator
         for (auto const& p : f.parameters) {
             scopes.back()[p.cpp2_name] = p.var;
         }
+        auto const self = f.owner.empty() ? nullptr : find_type(f.owner);
+
+        //  How the fields and 'this' are written, in turn: in a
+        //  precondition, in the other contracts, and in the body
+        auto const see_fields = [&](std::string const& now, bool in_body) {
+            if (!self || !f.has_this) {
+                return;
+            }
+            auto values = std::vector<code>{};
+            for (auto const& x : self->fields) {
+                if (std::ranges::any_of(f.parameters, [&](auto const& p) { return p.cpp2_name == x.cpp2_name; })) {
+                    refuse(pos, "a parameter named like the data member '" + x.cpp2_name + "'");
+                }
+                auto v = variable{ now.empty() ? x.name : now + "." + x.name, x.type };
+                v.writable = in_body && (f.changes_this() || f.constructs());
+                v.on_entry = f.changes_this() ? "this'in." + x.name : "";
+                scopes.front()[x.cpp2_name] = v;
+                values.push_back(code{x.name});
+            }
+            auto me = variable{ now, self->type };
+            if (now.empty()) {
+                me.name = construction(*self, values, pos).text;
+            }
+            me.on_entry = f.changes_this() ? "this'in" : "";
+            scopes.front()["this"] = me;
+        };
+        auto const reassemble = [&]() -> code {
+            auto values = std::vector<code>{};
+            for (auto const& x : self->fields) {
+                values.push_back(code{x.name});
+            }
+            auto ret = code{"this' := "};
+            ret += construction(*self, values, pos);
+            ret += ";";
+            return ret;
+        };
+        auto const before_return = f.changes_this() ? reassemble : std::function<code()>{};
+        at_return = before_return;
 
         auto inputs  = std::string{};
         auto outputs = std::string{};
         auto const add = [](std::string& to, std::string const& name, dtype t) {
             to += (to.empty() ? "" : ", ") + name + ": " + t.name();
         };
+        if (f.has_this && !f.constructs()) {
+            add(inputs, f.changes_this() ? "this'in" : "this'", self->type);
+            if (f.changes_this()) {
+                add(outputs, "this'", self->type);
+            }
+        }
         for (auto const& p : f.parameters) {
             if (p.pass == passing_style::in) {
                 add(inputs, (p.var.is_ghost && !n.is_ghost ? "ghost " : "") + p.var.name, p.var.type);
@@ -2461,6 +3159,7 @@ class translator
         ++indent;
 
         //  In a precondition, an 'inout' parameter is its value on entry
+        see_fields(f.changes_this() ? "this'in" : "this'", false);
         for (auto const& c : type.contracts) {
             if (*c->kind == "pre") {
                 write(condition(*c, "requires", state::on_entry));
@@ -2470,11 +3169,14 @@ class translator
         if (f.result && !f.result->cpp2_name.empty()) {
             scopes.back()[f.result->cpp2_name] = f.result->var;
         }
+        auto const made = f.constructs() ? f.name + "(" + parameter_names(f) + ")" : std::string{};
         for (auto const& c : type.contracts) {
             if (*c->kind == "post") {
+                see_fields(f.constructs() ? made : "this'", false);
                 write(condition(*c, "ensures", state::now));
             }
             else if (*c->kind == "decreases") {
+                see_fields(f.changes_this() ? "this'in" : "this'", false);
                 write(measure(*c));
             }
         }
@@ -2488,6 +3190,18 @@ class translator
 
         write("{");
         ++indent;
+        if (f.constructs()) {
+            see_fields("", true);
+            write_constructor(f, *self);
+            out.verified.push_back(f.cpp2_name);
+            return;
+        }
+        see_fields(f.changes_this() ? "" : "this'", true);
+        if (f.changes_this()) {
+            for (auto const& x : self->fields) {
+                write("var " + x.name + ": " + x.type.name() + " := this'in." + x.name + ";");
+            }
+        }
         if (f.what == kind::function) {
             write_pure_body(f);
             out.verified.push_back(f.cpp2_name);
@@ -2522,6 +3236,11 @@ class translator
                 auto const& block_ = *std::get<statement_node::compound>(body->statement);
                 --indent;
                 block(block_);
+                if (before_return) {
+                    ++indent;
+                    write(before_return());
+                    --indent;
+                }
                 write(block_.close_brace, "}");
             }
             else if (body->is_expression())
@@ -2533,6 +3252,9 @@ class translator
                 else {
                     simple_statement(*e.expr);
                 }
+                if (before_return) {
+                    write(before_return());
+                }
                 --indent;
                 write(n.equal_sign, "}");
             }
@@ -2542,6 +3264,68 @@ class translator
         }
 
         out.verified.push_back(f.cpp2_name);
+    }
+
+    static auto parameter_names(function const& f)
+        -> std::string
+    {
+        auto ret = std::string{};
+        for (auto const& p : f.parameters) {
+            ret += (ret.empty() ? "" : ", ") + p.var.name;
+        }
+        return ret;
+    }
+
+    //  A constructor is a function: each member's initializer, then the
+    //  body's assignments in turn, so that callers see through it
+    auto write_constructor(function const& f, type_info const& t)
+        -> void
+    {
+        auto const& n = *f.decl;
+        auto values = std::vector<code>{};
+        auto without = std::set<std::string>{};     //  no value yet
+        for (auto const& x : t.fields) {
+            values.push_back(code{x.name});
+            if (auto v = initializer_of(x)) {
+                auto line = code{"var " + x.name + ": " + x.type.name() + " := "};
+                line += *v;
+                line += ";";
+                write(line);
+            }
+            else {
+                without.insert(x.name);     //  the body has to give one
+            }
+        }
+
+        if (!n.initializer || !n.initializer->is_compound()) {
+            refuse(n.position(), "this constructor body");
+            return;
+        }
+        auto const& body = *std::get<statement_node::compound>(n.initializer->statement);
+        for (auto const& s : body.statements)
+        {
+            auto const e = s->statement.index() == statement_node::expression
+                ? &*std::get<statement_node::expression>(s->statement)->expr->expr
+                : nullptr;
+            auto const v = e && e->terms.size() == 1 && *e->terms.front().op == "="
+                ? lookup(e->expr->to_string())
+                : nullptr;
+            if (!v || !v->writable) {
+                refuse(s->position(), "anything but assigning a data member in a constructor");
+                continue;
+            }
+            without.erase(v->name);
+            auto line = code{"var " + v->name + ": " + v->type.name() + " := "};
+            line += converted(expression(*e->terms.front().expr, state::now), v->type, s->position());
+            line += ";";
+            write(s->position(), line);
+        }
+        for (auto const& x : without) {
+            refuse(n.position(), "a constructor that gives '" + x + "' no value");
+        }
+        write(n.position(), construction(t, values, n.position()));
+        --indent;
+        write("}");
     }
 
     //  The '{' is written; this writes the rest
@@ -2574,8 +3358,8 @@ public:
     auto translate(proof_candidates const& found)
         -> translation
     {
-        for (auto const c : found.outside_functions) {
-            refuse(c->position(), "a type invariant");
+        for (auto const d : found.types) {
+            type_declarations[full_name(*d, "::")] = d;
         }
 
         //  First the signatures, so that a call can be written before or
@@ -2596,10 +3380,44 @@ public:
                 pure_declarations[full_name(*c.decl, "::")] = c.decl;
             }
         }
+        //  A type opts in with a proof invariant, or a proof contract in any
+        //  of its members; then all of them are verified
+        for (auto const d : found.types) {
+            for (auto const i : const_cast<declaration_node*>(d)->get_type_invariants()) {
+                if (i->is_proof()) {
+                    verified_types.insert(full_name(*d, "::"));
+                }
+            }
+        }
+        for (auto const& c : found.functions) {
+            if (c.proves && c.decl->parent_declaration && c.decl->parent_declaration->is_type()) {
+                verified_types.insert(full_name(*c.decl->parent_declaration, "::"));
+            }
+        }
+
         for (auto const& c : found.functions) {
             //  A quantifier's lambda is part of its function
-            if (chosen(c) && c.decl->identifier) {
+            auto const member = c.decl->parent_declaration && c.decl->parent_declaration->is_type();
+            if (!member && chosen(c) && c.decl->identifier) {
                 add_function(*c.decl);
+            }
+        }
+        for (auto const d : found.types) {
+            auto const name = full_name(*d, "::");
+            if (!verified_types.contains(name)) {
+                continue;
+            }
+            auto const t = find_type(name);
+            if (!t) {
+                continue;
+            }
+            if (t->constructor) {
+                find_member(*t, "operator=");
+            }
+            for (auto const m : members_of(*d)) {
+                if (m->is_function() && m->identifier && m->identifier->to_string() != "operator=") {
+                    find_member(*t, m->identifier->to_string());
+                }
             }
         }
 
@@ -2618,6 +3436,11 @@ public:
         for (auto i = std::size_t{0}; i < to_write.size(); ++i) {
             auto const [name, is_trusted] = to_write[i];
             write_function(functions.at(name), is_trusted);
+        }
+        for (auto const& name : used_types) {
+            for (auto const& [pos, text] : types.at(name).text) {
+                write(pos, text);
+            }
         }
         for (auto const& [pos, text] : constant_text) {
             write(pos, text);
