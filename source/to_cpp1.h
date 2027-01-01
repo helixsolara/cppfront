@@ -1693,16 +1693,32 @@ class cppfront
         }
     }
 
-    //  Whether a parameter belongs to a function that is a coroutine
+    //  Whether a parameter is one of a coroutine's own, in its signature. A
+    //  catch handler's or a loop's parameter in its body has the function as
+    //  its parent too, but refers to an object as anywhere else
     auto is_coroutine_parameter(parameter_declaration_node const& n)
         -> bool
     {
         auto const function = n.declaration->get_parent();
-        return
-            function
-            && function->is_function()
-            && std::get<declaration_node::a_function>(function->type)->coroutine_keyword
-            ;
+        if (
+            !function
+            || !function->is_function()
+            )
+        {
+            return false;
+        }
+
+        auto const& type = *std::get<declaration_node::a_function>(function->type);
+        if (!type.coroutine_keyword) {
+            return false;
+        }
+
+        for (auto const& param : type.parameters->parameters) {
+            if (param.get() == &n) {
+                return true;
+            }
+        }
+        return false;
     }
 
     //  For lowering

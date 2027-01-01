@@ -1,0 +1,53 @@
+#include <coroutine>
+#include <exception>
+#include <iostream>
+#include <string>
+#include <vector>
+
+//  A coroutine that runs at once and frees itself
+struct job {
+    struct promise_type {
+        job get_return_object() { return {}; }
+        std::suspend_never initial_suspend() noexcept { return {}; }
+        std::suspend_never final_suspend() noexcept { return {}; }
+        void return_void() {}
+        void unhandled_exception() { std::terminate(); }
+    };
+};
+
+struct base {
+    virtual std::string who() const { return "base"; }
+    virtual ~base() = default;
+};
+struct derived : base {
+    std::string who() const override { return "derived"; }
+};
+
+//  Counts how often it is copied
+struct counted {
+    inline static int copies = 0;
+    counted() = default;
+    counted(counted const&) { ++copies; }
+};
+
+//  In a coroutine, only its own parameters are its copies: a handler's
+//  parameter and a loop's still refer to the object, as anywhere else
+run: () -> job =
+{
+    try {
+        throw (derived());
+    }
+    catch (thrown: base) {
+        std::cout << "caught (thrown.who())$\n";
+    }
+
+    values: std::vector<counted> = (counted(), counted());
+    counted::copies = 0;
+    for values do (each) {
+        _ = each;
+    }
+    std::cout << "copies (counted::copies)$\n";
+    co_return;
+}
+
+main: () = { _ = run(); }
