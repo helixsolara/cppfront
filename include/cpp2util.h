@@ -2446,8 +2446,17 @@ struct args
         constexpr auto operator-(int i) -> iterator  { return operator+(-i); }
         constexpr auto operator++()     -> iterator& { curr = std::min(curr+1, argc);  return *this; }
         constexpr auto operator--()     -> iterator& { curr = std::max(curr-1, 0   );  return *this; }
+        //  MSVC's /analyze calls these copies dangling pointers (C26815), though
+        //  each is returned by value
+#ifdef _MSC_VER
+        #pragma warning( push )
+        #pragma warning( disable : 26815 )
+#endif
         constexpr auto operator++(int)  -> iterator  { auto old = *this;  ++*this;  return old; }
-        constexpr auto operator--(int)  -> iterator  { auto old = *this;  ++*this;  return old; }
+        constexpr auto operator--(int)  -> iterator  { auto old = *this;  --*this;  return old; }
+#ifdef _MSC_VER
+        #pragma warning( pop )
+#endif
 
         constexpr auto operator<=>(iterator const&) const = default;
 
