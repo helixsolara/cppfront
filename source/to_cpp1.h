@@ -3800,7 +3800,8 @@ public:
     auto build_capture_lambda_intro_for(
         capture_group&  captures,
         source_position pos,
-        bool            include_default_reference_capture = false
+        bool            include_default_reference_capture = false,
+        bool            sent                              = false
     )
         -> std::string
     {
@@ -3838,8 +3839,11 @@ public:
         auto lambda_intro = std::string("[");
         auto num_captures = 0;
 
+        //  A 'send' function has no default capture, so that nothing goes
+        //  to the other thread unchecked
         if (
-            (!current_functions.empty()
+            (!sent
+                && !current_functions.empty()
                 && current_functions.back().decl->is_function_with_this()
                 && !current_functions.back().decl->parent_is_namespace()
                 )
@@ -3868,7 +3872,8 @@ public:
                     lambda_intro += ", ";
                 }
                 cap.cap_sym = "_"+std::to_string(num_captures);
-                printer.print_cpp2(cap.cap_sym + " = " + cap.str, pos);
+                auto const value = sent ? "cpp2::impl::sent_capture(" + cap.str + ")" : cap.str;
+                printer.print_cpp2(cap.cap_sym + " = " + value, pos);
             }
             ++num_captures;
         }
@@ -3900,14 +3905,20 @@ public:
 
             //  Handle an anonymous function
             if (decl->is_function()) {
-                auto lambda_intro = build_capture_lambda_intro_for(decl->captures, n.position());
+                auto lambda_intro = build_capture_lambda_intro_for(decl->captures, n.position(), false, decl->is_sent);
 
                 // Handle an anonymous generic function with explicit type list
                 if (decl->template_parameters) {
                     print_to_string(&lambda_intro, *decl->template_parameters, false, true);
                 }
 
+                if (decl->is_sent) {
+                    printer.print_cpp2("cpp2::impl::make_sent(", n.position());
+                }
                 emit(*decl, lambda_intro);
+                if (decl->is_sent) {
+                    printer.print_cpp2(")", n.position());
+                }
             }
             //  Else an anonymous object as 'typeid { initializer }'
             else {

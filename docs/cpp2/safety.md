@@ -127,3 +127,40 @@ cppfront myfile.cpp2                        # subscript bounds checked
 cppfront myfile.cpp2 -no-subscript-checks   # subscript bounds not checked
 ```
 
+
+
+## <a id="sendable"></a> What may cross threads: sendable and shareable
+
+This is part of the helixsolara/cppfront fork. It follows Rust's `Send` and `Sync`.
+
+A value is **sendable** if it may go to another thread, and a type is **shareable** if several threads may reach one object of it. `cpp2::is_sendable_v<T>` and `cpp2::is_shareable_v<T>` say which, as do the concepts `cpp2::sendable` and `cpp2::shareable`. They are plain Cpp1 templates in `cpp2util.h`.
+
+A type says what it is with a member alias, which a derived type inherits:
+
+``` cpp title="Marking a type"
+thread_bound: @struct type = { cpp2_sendable: type == std::false_type; }
+```
+
+`cpp2_sendable` and `cpp2_shareable` are `std::true_type`, `std::false_type` or `cpp2::send_if<Ts...>`, which is yes when every `Ts` is sendable. For a type that can't have the alias, specialize `cpp2::send_rule<T>` with a static `value`.
+
+A type that says nothing is **sendable**, except:
+
+| Type | Sendable |
+|---|---|
+| pointer (other than a function pointer), reference | no |
+| `std::string_view`, `std::span`, `std::reference_wrapper` | no: they don't own what they show |
+| `std::function`, `std::move_only_function`, `std::coroutine_handle` | no: what they hold is hidden |
+| `std::shared_ptr<T>`, `std::weak_ptr<T>` | when `T` is shareable |
+| containers, `optional`, `variant`, `pair`, `tuple`, `expected`, `unique_ptr`, arrays | when what they hold is |
+
+A type that says nothing is **not shareable**, except a `const T` whose `T` is sendable, atomics, mutexes, condition variables, semaphores, latches and stop sources. `mutable` members behind a `const` aren't seen.
+
+### Work run on another thread
+
+C++ can't see what a closure captured, so work must be shown to be sendable: `cpp2::is_sendable_work_v<F>` is true for a function pointer, a closure or function object that holds nothing, and a type marked `cpp2_sendable`.
+
+### Saying so yourself
+
+`cpp2::unchecked_send(x)` wraps a value, or a piece of work, as sendable without checking, and `cpp2::unchecked_shared<T>` does the same for a value several threads reach.
+
+These checks look at types. They don't see a pointer kept from before a value was sent.

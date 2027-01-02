@@ -1,0 +1,33 @@
+#include <iostream>
+#include <memory>
+#include <string>
+#include <vector>
+
+//  @sendable: a type whose members may all cross threads
+
+base: @sendable type = { public id: int = 0; }
+
+job: @sendable type = {
+    this: base = ();
+    public name: std::string = "job";
+    public data: std::shared_ptr<const int> = std::make_shared<int>(7);
+}
+
+tree: @sendable type = { public children: std::vector<std::unique_ptr<tree>> = (); }
+
+box: @sendable <T> type = { public value: T = (); }
+
+empty: @sendable type = { }
+
+static_assert(cpp2::is_sendable_v<base>);
+static_assert(cpp2::is_sendable_v<job>);
+static_assert(cpp2::is_sendable_v<tree>);
+static_assert(cpp2::is_sendable_v<empty>);
+static_assert(cpp2::is_sendable_v<box<int>>);
+static_assert(!cpp2::is_sendable_v<box<int*>>);
+static_assert(!cpp2::is_sendable_v<std::vector<box<std::string_view>>>);
+
+main: () = {
+    j: job = ();
+    std::cout << "(j.name)$ (j.data*)$\n";
+}

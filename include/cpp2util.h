@@ -286,10 +286,30 @@
     #include <algorithm>
     #include <any>
     #include <array>
+    #include <atomic>
     #include <cerrno>
     #include <compare>
     #include <concepts>
+    #include <condition_variable>
+    #ifdef __cpp_lib_coroutine
+        #include <coroutine>
+    #endif
     #include <cstddef>
+    #include <deque>
+    #include <list>
+    #include <mutex>
+    #include <shared_mutex>
+    #ifdef __cpp_lib_jthread
+        #include <stop_token>
+    #endif
+    #ifdef __cpp_lib_semaphore
+        #include <semaphore>
+    #endif
+    #ifdef __cpp_lib_latch
+        #include <latch>
+    #endif
+    #include <unordered_map>
+    #include <unordered_set>
     #include <cstdint>
     #include <cstdio>
     #ifndef CPP2_NO_EXCEPTIONS
@@ -536,6 +556,309 @@ constexpr auto locks_in_order() -> bool
 }
 
 }
+
+//-----------------------------------------------------------------------
+//
+//  What may go to another thread ('sendable') and what several threads may
+//  reach at once ('shareable'), after Rust's Send and Sync.
+//
+//  A type says so with a member alias, cpp2_sendable or cpp2_shareable:
+//  std::true_type, std::false_type or cpp2::send_if<Ts...> (yes when every
+//  one of Ts is sendable). A type that says nothing is sendable, unless it
+//  is a pointer, a reference or a view, and is not shareable, unless const
+//
+//-----------------------------------------------------------------------
+//
+template<typename... Ts>
+struct send_if {};
+
+//  For a type that can't have the alias: specialize, with a static value
+template<typename T>
+struct send_rule {};
+
+namespace impl {
+
+template<typename... Ts>
+struct types_seen {};
+
+template<typename T, typename Seen>
+constexpr auto send_ok() -> bool;
+
+template<typename T, typename Seen>
+constexpr auto share_ok() -> bool;
+
+//  What a cpp2_sendable or cpp2_shareable alias says
+template<typename Marker, typename Seen>
+struct marker_says {
+    static constexpr auto value() -> bool { return Marker::value; }
+};
+
+template<typename... Ts, typename Seen>
+struct marker_says<send_if<Ts...>, Seen> {
+    static constexpr auto value() -> bool { return (send_ok<Ts, Seen>() && ...); }
+};
+
+//  The rules for types of the standard library. 'yes' is the default
+template<typename T, typename Seen>
+struct send_parts {
+    static constexpr auto value() -> bool { return true; }
+};
+
+//  Every one of Ts is sendable
+template<typename Seen, typename... Ts>
+struct send_all {
+    static constexpr auto value() -> bool { return (send_ok<Ts, Seen>() && ...); }
+};
+
+template<typename T, std::size_t N, typename Seen>
+struct send_parts<std::array<T, N>, Seen> : send_all<Seen, T> {};
+template<typename T, typename A, typename Seen>
+struct send_parts<std::vector<T, A>, Seen> : send_all<Seen, T> {};
+template<typename T, typename A, typename Seen>
+struct send_parts<std::deque<T, A>, Seen> : send_all<Seen, T> {};
+template<typename T, typename A, typename Seen>
+struct send_parts<std::list<T, A>, Seen> : send_all<Seen, T> {};
+template<typename T, typename C, typename A, typename Seen>
+struct send_parts<std::set<T, C, A>, Seen> : send_all<Seen, T> {};
+template<typename T, typename C, typename A, typename Seen>
+struct send_parts<std::multiset<T, C, A>, Seen> : send_all<Seen, T> {};
+template<typename K, typename T, typename C, typename A, typename Seen>
+struct send_parts<std::map<K, T, C, A>, Seen> : send_all<Seen, K, T> {};
+template<typename K, typename T, typename C, typename A, typename Seen>
+struct send_parts<std::multimap<K, T, C, A>, Seen> : send_all<Seen, K, T> {};
+template<typename T, typename H, typename E, typename A, typename Seen>
+struct send_parts<std::unordered_set<T, H, E, A>, Seen> : send_all<Seen, T> {};
+template<typename K, typename T, typename H, typename E, typename A, typename Seen>
+struct send_parts<std::unordered_map<K, T, H, E, A>, Seen> : send_all<Seen, K, T> {};
+template<typename T, typename Seen>
+struct send_parts<std::optional<T>, Seen> : send_all<Seen, T> {};
+template<typename... Ts, typename Seen>
+struct send_parts<std::variant<Ts...>, Seen> : send_all<Seen, Ts...> {};
+template<typename T, typename U, typename Seen>
+struct send_parts<std::pair<T, U>, Seen> : send_all<Seen, T, U> {};
+template<typename... Ts, typename Seen>
+struct send_parts<std::tuple<Ts...>, Seen> : send_all<Seen, Ts...> {};
+template<typename T, typename D, typename Seen>
+struct send_parts<std::unique_ptr<T, D>, Seen> : send_all<Seen, std::remove_extent_t<T>, D> {};
+#ifdef __cpp_lib_expected
+template<typename T, typename E, typename Seen>
+struct send_parts<std::expected<T, E>, Seen> {
+    static constexpr auto value() -> bool {
+        if constexpr (std::is_void_v<T>) { return send_ok<E, Seen>(); }
+        else { return send_ok<T, Seen>() && send_ok<E, Seen>(); }
+    }
+};
+#endif
+
+template<typename T, typename Seen>
+struct send_parts<std::shared_ptr<T>, Seen> {
+    static constexpr auto value() -> bool { return share_ok<std::remove_extent_t<T>, Seen>(); }
+};
+template<typename T, typename Seen>
+struct send_parts<std::weak_ptr<T>, Seen> {
+    static constexpr auto value() -> bool { return share_ok<std::remove_extent_t<T>, Seen>(); }
+};
+
+//  Views don't own what they show, and these hide what they hold
+struct not_sendable_parts {
+    static constexpr auto value() -> bool { return false; }
+};
+template<typename C, typename Tr, typename Seen>
+struct send_parts<std::basic_string_view<C, Tr>, Seen> : not_sendable_parts {};
+template<typename T, std::size_t E, typename Seen>
+struct send_parts<std::span<T, E>, Seen> : not_sendable_parts {};
+template<typename T, typename Seen>
+struct send_parts<std::reference_wrapper<T>, Seen> : not_sendable_parts {};
+template<typename Sig, typename Seen>
+struct send_parts<std::function<Sig>, Seen> : not_sendable_parts {};
+#ifdef __cpp_lib_move_only_function
+template<typename Sig, typename Seen>
+struct send_parts<std::move_only_function<Sig>, Seen> : not_sendable_parts {};
+#endif
+#ifdef __cpp_lib_coroutine
+template<typename P, typename Seen>
+struct send_parts<std::coroutine_handle<P>, Seen> : not_sendable_parts {};
+#endif
+
+//  The standard library's types made to be reached by several threads
+template<typename T>
+inline constexpr bool is_thread_primitive_v = false;
+template<typename T>
+inline constexpr bool is_thread_primitive_v<std::atomic<T>> = true;
+template<>
+inline constexpr bool is_thread_primitive_v<std::mutex> = true;
+template<>
+inline constexpr bool is_thread_primitive_v<std::recursive_mutex> = true;
+template<>
+inline constexpr bool is_thread_primitive_v<std::shared_mutex> = true;
+template<>
+inline constexpr bool is_thread_primitive_v<std::condition_variable> = true;
+template<>
+inline constexpr bool is_thread_primitive_v<std::condition_variable_any> = true;
+#ifdef __cpp_lib_jthread
+template<>
+inline constexpr bool is_thread_primitive_v<std::stop_source> = true;
+template<>
+inline constexpr bool is_thread_primitive_v<std::stop_token> = true;
+#endif
+#ifdef __cpp_lib_semaphore
+template<std::ptrdiff_t N>
+inline constexpr bool is_thread_primitive_v<std::counting_semaphore<N>> = true;
+#endif
+#ifdef __cpp_lib_latch
+template<>
+inline constexpr bool is_thread_primitive_v<std::latch> = true;
+#endif
+
+template<typename T, typename... Ts>
+constexpr auto was_seen(types_seen<Ts...>) -> bool { return (std::is_same_v<T, Ts> || ...); }
+
+template<typename T, typename Seen>
+struct with_seen;
+template<typename T, typename... Ts>
+struct with_seen<T, types_seen<Ts...>> { using type = types_seen<Ts..., T>; };
+
+template<typename T, typename Seen>
+constexpr auto send_ok() -> bool
+{
+    if constexpr (std::is_reference_v<T>) {
+        return false;
+    }
+    else {
+        using U = std::remove_cv_t<T>;
+        if constexpr (was_seen<U>(Seen{})) {
+            return true;    // a type that holds itself: the rest decides
+        }
+        else {
+            using Next = typename with_seen<U, Seen>::type;
+            if constexpr (requires { send_rule<U>::value; }) {
+                return send_rule<U>::value;
+            }
+            else if constexpr (requires { typename U::cpp2_sendable; }) {
+                return marker_says<typename U::cpp2_sendable, Next>::value();
+            }
+            else if constexpr (std::is_pointer_v<U>) {
+                return std::is_function_v<std::remove_pointer_t<U>>;
+            }
+            else if constexpr (std::is_array_v<U>) {
+                return send_ok<std::remove_extent_t<U>, Next>();
+            }
+            else {
+                return send_parts<U, Next>::value();
+            }
+        }
+    }
+}
+
+template<typename T, typename Seen>
+constexpr auto share_ok() -> bool
+{
+    using U = std::remove_cv_t<T>;
+    if constexpr (std::is_const_v<T>) {
+        return send_ok<U, Seen>();
+    }
+    else if constexpr (std::is_void_v<U>) {
+        return false;
+    }
+    else if constexpr (is_thread_primitive_v<U>) {
+        return true;
+    }
+    else {
+        static_assert(requires { sizeof(U); },
+            "whether an incomplete type is shareable can't be told: define it first, or use cpp2::unchecked_send");
+        if constexpr (requires { typename U::cpp2_shareable; }) {
+            return marker_says<typename U::cpp2_shareable, Seen>::value();
+        }
+        else {
+            return false;
+        }
+    }
+}
+
+}
+
+template<typename T>
+inline constexpr bool is_sendable_v = impl::send_ok<T, impl::types_seen<>>();
+
+template<typename T>
+inline constexpr bool is_shareable_v = impl::share_ok<T, impl::types_seen<>>();
+
+//  Work run on another thread must be shown to be sendable, since C++ can't
+//  see what a closure captured: it says so, or it holds nothing
+template<typename F>
+inline constexpr bool is_sendable_work_v =
+    (std::is_pointer_v<F> && std::is_function_v<std::remove_pointer_t<F>>)
+    || std::is_empty_v<F>
+    || (requires { typename F::cpp2_sendable; } && is_sendable_v<F>);
+
+template<typename T>
+concept sendable = is_sendable_v<T>;
+
+template<typename T>
+concept shareable = is_shareable_v<T>;
+
+//  A value sent on the writer's word, not checked
+template<typename T>
+struct unchecked_sent
+{
+    using cpp2_sendable = std::true_type;
+    T value;
+
+    auto get()        -> T&       { return value; }
+    auto get() const  -> T const& { return value; }
+    auto operator*()        -> T&       { return value; }
+    auto operator*() const  -> T const& { return value; }
+    auto operator->()       -> T*       { return &value; }
+    auto operator->() const -> T const* { return &value; }
+
+    template<typename... Args>
+    auto operator()(Args&&... args) -> decltype(auto) { return value(std::forward<Args>(args)...); }
+    template<typename... Args>
+    auto operator()(Args&&... args) const -> decltype(auto) { return value(std::forward<Args>(args)...); }
+};
+
+template<typename T>
+[[nodiscard]] auto unchecked_send(T value) -> unchecked_sent<T> { return {std::move(value)}; }
+
+namespace impl {
+
+//  What a 'send' function expression becomes: its captures are each checked
+//  by sent_capture, and it says it is sendable
+template<typename F>
+struct sent : F
+{
+    using cpp2_sendable = std::true_type;
+};
+
+template<typename F>
+[[nodiscard]] auto make_sent(F function) -> sent<F> { return {std::move(function)}; }
+
+//  The capture it was given, as the closure would have taken it: nothing is
+//  copied or moved beyond that
+template<typename T>
+[[nodiscard]] auto sent_capture(T&& value) -> std::decay_t<T>
+{
+    static_assert(is_sendable_v<std::decay_t<T>>,
+        "a 'send' function captures something that is not sendable: capture a copy that owns its data, or use cpp2::unchecked_send");
+    return std::forward<T>(value);
+}
+
+}
+
+//  A value several threads reach on the writer's word, not checked
+template<typename T>
+struct unchecked_shared
+{
+    using cpp2_shareable = std::true_type;
+    T value;
+
+    auto get()        -> T&       { return value; }
+    auto get() const  -> T const& { return value; }
+    auto operator*()        -> T&       { return value; }
+    auto operator*() const  -> T const& { return value; }
+    auto operator->()       -> T*       { return &value; }
+    auto operator->() const -> T const* { return &value; }
+};
 
 namespace impl {
 

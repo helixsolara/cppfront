@@ -3619,6 +3619,10 @@ struct declaration_node
 
     bool is_static = false;
 
+    //  'send :() = ...', a function expression whose captures must be
+    //  sendable to another thread
+    bool is_sent = false;
+
     //  Ghost code exists for the verifier and is erased from the C++;
     //  a trusted declaration's contracts are assumed, not proved
     bool is_ghost   = false;
@@ -7074,9 +7078,24 @@ private:
             return n;
         }
 
-        if (auto id = id_expression()) {
-            n->expr = std::move(id);
-            return n;
+        //  'send' is a word of the language only before ':(' or ':<', which
+        //  after a name meant nothing in an expression
+        auto const sent =
+            curr().type() == lexeme::Identifier
+            && curr() == "send"
+            && peek(1) && peek(1)->type() == lexeme::Colon
+            && peek(2)
+            && (peek(2)->type() == lexeme::LeftParen || peek(2)->type() == lexeme::Less)
+            ;
+        if (sent) {
+            next();
+        }
+
+        if (!sent) {
+            if (auto id = id_expression()) {
+                n->expr = std::move(id);
+                return n;
+            }
         }
 
         if (auto lit = literal()) {
@@ -7165,6 +7184,14 @@ private:
             else {
                 error("(temporary alpha limitation) an unnamed declaration at expression scope must be a function or an object");
                 return {};
+            }
+
+            if (sent) {
+                if (!decl->is_function()) {
+                    error("'send' goes before a function expression: send :() = { ... }");
+                    return {};
+                }
+                decl->is_sent = true;
             }
 
             if (
