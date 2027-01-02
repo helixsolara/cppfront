@@ -38,6 +38,30 @@ counter: type =
     }
 }
 
+shown: type =
+{
+    times: int = 0;
+
+    operator=: (out this) = { }
+
+    invalidate: (inout this) = { times++; }
+}
+
+//  A base type's members can't be seen from here, so this one stays too
+bar: @polymorphic_base type =
+{
+    this: shown = ();
+
+    operator=: (out this) = { }
+
+    animate: (inout this) =
+    {
+        name: std::string = "bar";
+        target := this&;
+        here(:() = { target$*.invalidate(); std::cout << "inherited (name$)$\n"; });
+    }
+}
+
 main: () = {
     name: std::string = "worker";
     values: std::vector<int> = (1, 2, 3);
@@ -54,4 +78,7 @@ main: () = {
 
     c: counter = ();
     c.report();
+    b: bar = ();
+    b.animate();
+    _ = b;
 }

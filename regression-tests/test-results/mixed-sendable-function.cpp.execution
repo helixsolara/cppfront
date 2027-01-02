@@ -7,3 +7,5 @@ view worker
 member copy 40
 sendable: false
 member total 40
+sendable: false
+inherited bar
