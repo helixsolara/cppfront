@@ -1676,9 +1676,116 @@ class cppfront
         });
     }
 
+    //  The 'locked' statements being emitted: the Cpp1 name of each lock, the
+    //  name it gives the data, and the function it is in
+    struct held_lock {
+        std::string               lock;
+        std::string               name;
+        function_type_node const* func;
+    };
+    std::vector<held_lock> held_locks;
+
+    //  Set while emitting what runs more than once though it is written
+    //  once, where a name's last use must not move from it
+    int no_moves = 0;
+
+    //  The name a 'locked' statement gives its data, if expression is that
+    //  name or a part of it
+    auto locked_name_of(postfix_expression_node const& n) const
+        -> std::string
+    {
+        auto token = n.expr ? n.expr->get_token() : nullptr;
+        if (token) {
+            for (auto const& held : held_locks) {
+                if (held.name == token->to_string()) {
+                    return held.name;
+                }
+            }
+        }
+        return {};
+    }
+
+    //  'locked (s := state) wait (changed, ready) { body }' is emitted as
+    //
+    //      auto&& cpp2_lock_N = (state).lock();
+    //      auto& s = *cpp2_lock_N;
+    //      static_cast<void>(cpp2_lock_N.wait(changed, [&](auto const&) -> bool { return ready; }));
+    //      body
+    //
+    //  so it needs of 'state' only a lock() giving what can be dereferenced,
+    //  and for 'wait' a wait(..., predicate) on that
+    auto emit_locked(statement_node const& n)
+        -> void
+    {
+        auto const pos   = n.position();
+        auto const outer = std::ssize(held_locks);
+        auto guard = stack_size(current_names);
+
+        printer.print_cpp2("{ ", pos);
+        for (auto const& param : n.parameters->parameters)
+        {
+            auto const name = print_to_string(*param->declaration->identifier);
+            auto const lock =
+                "cpp2_lock_" + std::to_string(param->position().lineno)
+                + "_" + std::to_string(param->position().colno);
+
+            printer.print_cpp2("auto&& " + lock + " = (", pos);
+            emit(*param->declaration->initializer, false);
+            printer.print_cpp2(").lock(); ", pos);
+
+            //  Locks held together are taken from the lowest level up
+            auto types = std::string{};
+            for (auto const& held : held_locks) {
+                if (held.func == current_functions.back().func) {
+                    types += "decltype(" + held.lock + "), ";
+                }
+            }
+            if (!types.empty()) {
+                printer.print_cpp2(
+                    "static_assert(cpp2::impl::locks_in_order<" + types + "decltype(" + lock + ")>(), "
+                    "\"locks held together must be taken from the lowest level up\"); ",
+                    pos
+                );
+            }
+
+            printer.print_cpp2("[[maybe_unused]] auto& " + name + " = *" + lock + "; ", pos);
+            current_names.push_back(&*param->declaration);
+            held_locks.push_back({ lock, name, current_functions.back().func });
+        }
+
+        if (n.lock_wait)
+        {
+            auto const& terms = n.lock_wait->expressions;
+            printer.print_cpp2("static_cast<void>(" + held_locks.back().lock + ".wait(", pos);
+            for (auto i = 0; i < std::ssize(terms) - 1; ++i) {
+                emit_argument(terms[i], pos);
+                printer.print_cpp2(", ", pos);
+            }
+            printer.print_cpp2("[&](auto const&) -> bool { return ", pos);
+            ++no_moves;
+            emit(*terms.back().expr);
+            --no_moves;
+            printer.print_cpp2("; })); ", pos);
+        }
+
+        try_emit<statement_node::compound>(n.statement);
+        printer.print_cpp2(" }", pos);
+        held_locks.erase(held_locks.begin() + outer, held_locks.end());
+    }
+
     auto check_may_suspend(token const& keyword)
         -> void
     {
+        if (
+            !held_locks.empty()
+            && held_locks.back().func == current_functions.back().func
+            )
+        {
+            errors.emplace_back(
+                keyword.position(),
+                "'" + keyword.to_string() + "' cannot be used inside 'locked', which would keep the lock while the coroutine waits"
+            );
+        }
         if (
             !lambda_wrappers.empty()
             && lambda_wrappers.back().second == current_functions.back().func
@@ -2599,7 +2706,7 @@ public:
         -> void
     {   STACKINSTR
         assert( n.identifier );
-        auto last_use = is_definite_last_use(n.identifier);
+        auto last_use = no_moves ? nullptr : is_definite_last_use(n.identifier);
 
         auto decl = sema.get_declaration_of(*n.identifier, false, true);
 
@@ -3470,6 +3577,9 @@ public:
         assert (!current_functions.empty());
         assert(n.identifier);
         auto const is_co_return = *n.identifier == "co_return";
+        if (is_co_return && !held_locks.empty() && held_locks.back().func == current_functions.back().func) {
+            check_may_suspend(*n.identifier);
+        }
         if (!is_co_return && current_functions.back().func->coroutine_keyword) {
             errors.emplace_back(
                 n.position(),
@@ -4107,6 +4217,19 @@ public:
         }
 
         assert(n.expr);
+
+        if (
+            auto const name = locked_name_of(n);
+            !name.empty()
+            && std::any_of(n.ops.begin(), n.ops.end(), [](auto const& t){ return t.op->type() == lexeme::Ampersand; })
+            )
+        {
+            errors.emplace_back(
+                n.position(),
+                "the address of '" + name + "' cannot be taken: 'locked' data must not be reached after its lock ends"
+            );
+        }
+
         active_postfix_expressions.emplace_back(false);
         auto guard = finally([this]{ 
             last_postfix_expr_was_pointer = active_postfix_expressions.back().is_pointer;
@@ -5399,6 +5522,18 @@ public:
         }
 
         assert(x.expr);
+
+        if (x.pass == passing_style::move) {
+            for (auto const& held : held_locks) {
+                if (held.name == x.expr->to_string()) {
+                    errors.emplace_back(
+                        x.expr->position(),
+                        "'" + held.name + "' cannot be moved from: it names the data of a 'locked' statement"
+                    );
+                }
+            }
+        }
+
         current_args.push_back( {x.pass} );
         emit(*x.expr);
         current_args.pop_back();
@@ -5550,6 +5685,11 @@ public:
 
         if (sema.is_ghost_statement(n, current_function_decl())) {
             require_proof(current_function_decl(), n.position(), "ghost code");
+            return;
+        }
+
+        if (n.locked_keyword) {
+            emit_locked(n);
             return;
         }
 

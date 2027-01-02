@@ -1,0 +1,88 @@
+//  'locked (s := x) { }' needs of x only a lock() whose result dereferences
+//  to the data, and for 'wait' a wait(..., predicate) on that result
+#include <iostream>
+#include <mutex>
+#include <vector>
+
+template<typename T, int Level = 0>
+class guarded
+{
+public:
+    class access
+    {
+    public:
+        static constexpr int level = Level;
+
+        access(T& value, std::mutex& lock) : value_{value}, held_{lock} { std::cout << "locked " << Level << "\n"; }
+        access(access const&) = delete;
+        ~access() { std::cout << "unlocked " << Level << "\n"; }
+
+        T& operator*() { return value_; }
+
+        //  Stands in for a wait: one thread, so the condition must hold
+        template<typename Condition, typename Predicate>
+        void wait(Condition& name, Predicate ready)
+        {
+            std::cout << "waits on " << name << ": " << std::boolalpha << ready(value_) << "\n";
+        }
+
+    private:
+        T& value_;
+        std::lock_guard<std::mutex> held_;
+    };
+
+    access lock() { return access{value_, lock_}; }
+
+private:
+    std::mutex lock_;
+    T value_{};
+};
+
+struct queue
+{
+    std::vector<int> items;
+    int taken = 0;
+};
+
+//  'locked' stays an ordinary name elsewhere
+locked: (x: int) -> int = x + 1;
+
+low:  guarded<queue, 1> = ();
+high: guarded<int, 2>   = ();
+
+fill: () =
+{
+    locked (q := low) {
+        q.items.push_back(1);
+        q.items.push_back(2);
+    }
+}
+
+take: () -> int =
+{
+    limit := 2;
+    locked (q := low) wait ("arrived", q.items.ssize() == unchecked_narrow<decltype(q.items.ssize())>(limit)) {
+        q.taken = q.items.front();
+        return q.taken;
+    }
+    return 0;
+}
+
+main: () =
+{
+    fill();
+    std::cout << "took " << take() << "\n";
+
+    locked (q := low, n := high) {
+        n += unchecked_narrow<int>(q.items.ssize());
+        std::cout << "count " << n << "\n";
+    }
+
+    locked (q := low) {
+        locked (n := high) {
+            std::cout << "nested " << n << " " << q.taken << "\n";
+        }
+    }
+
+    std::cout << locked(1) << "\n";
+}

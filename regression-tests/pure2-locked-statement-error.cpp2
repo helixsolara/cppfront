@@ -1,0 +1,41 @@
+//  What a 'locked' statement refuses
+
+keep: (inout state: state_type) =
+{
+    locked (s := state) {
+        p := s&;
+        _ = p;
+    }
+}
+
+keep_a_part: (inout state: state_type) =
+{
+    locked (s := state) {
+        p := s.item&;
+        _ = p;
+    }
+}
+
+give_away: (inout state: state_type) =
+{
+    locked (s := state) {
+        use(move s);
+    }
+}
+
+waits_for_a_task: (move state: state_type) -> task =
+{
+    locked (s := state) {
+        _ = co_await other();
+        _ = s;
+    }
+    co_return;
+}
+
+returns_in_a_task: (move state: state_type) -> task =
+{
+    locked (s := state) {
+        _ = s;
+        co_return;
+    }
+}

@@ -1,0 +1,6 @@
+bad: (inout state: state_type) =
+{
+    locked (s: int = state) {
+        _ = s;
+    }
+}

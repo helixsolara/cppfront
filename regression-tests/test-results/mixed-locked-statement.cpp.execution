@@ -1,0 +1,17 @@
+locked 1
+unlocked 1
+took locked 1
+waits on arrived: true
+unlocked 1
+1
+locked 1
+locked 2
+count 2
+unlocked 2
+unlocked 1
+locked 1
+locked 2
+nested 2 1
+unlocked 2
+unlocked 1
+2
