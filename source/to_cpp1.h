@@ -1051,17 +1051,14 @@ struct name_finder
     std::vector<std::string_view> members;
     bool                          found = false;
 
+    //  A name after '.' counts too: 'x.f()' looks 'f' up in the object's
+    //  type as well, to call it as 'f(x)'
     auto start(token const& t, int) -> void
     {
-        //  A name after '.' is looked up in what is before it
-        auto const& before = (&t)[-1];
         found = found
             || t == "this"
             || t == "that"
-            || (
-                before.type() != lexeme::Dot
-                && std::ranges::find(members, t.as_string_view()) != members.end()
-                );
+            || std::ranges::find(members, t.as_string_view()) != members.end();
     }
     auto start(auto const&, int) -> void { }
     auto end  (auto const&, int) -> void { }
@@ -3991,8 +3988,10 @@ public:
 
         //  A function expression with captures is tagged with their types, so
         //  that it may cross threads when they may. It then has no default
-        //  capture, so that it holds nothing but them: in a member function,
-        //  that is only done where the body names no member
+        //  capture, so that it holds nothing but them. In a member function
+        //  that is only done where every member is known and the body names
+        //  none: a base type's members aren't known here, and C++ looks up
+        //  the name in each 'x.f()' among them
         auto const in_member_function =
             !current_functions.empty()
             && current_functions.back().decl->is_function_with_this()
@@ -4067,7 +4066,10 @@ public:
         auto finder = name_finder{};
         assert(member_function.parent_declaration);
         for (auto const* member : member_function.parent_declaration->get_nested_declarations()) {
-            if (member->has_name() && !member->has_name("this")) {
+            if (member->has_name("this")) {
+                return true;        //  it has a base type
+            }
+            if (member->has_name()) {
                 finder.members.push_back(member->name()->as_string_view());
             }
         }

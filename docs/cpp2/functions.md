@@ -492,7 +492,7 @@ error: static assertion failed: 'view', captured at start.cpp2(11,25), may not c
 ```
 
 - Each capture's type is checked as the C++ compiles. A captured pointer (`x&$`, or `this$`), `std::string_view`, `std::span`, or `std::shared_ptr` to something several threads may not reach is not sendable.
-- A function with captures has no default capture, so that it holds only what it captures. In a member function, one whose body says `this` or `that`, or names something the type declares, keeps the default capture and is not sendable: copy the member into a local and capture that. A member inherited from a base is reached as `this.name`.
+- A function with captures has no default capture, so that it holds only what it captures. In a member function, a function is sendable only if its type has no base type and its body says neither `this` nor `that` and names nothing the type declares, not even after a `.`, since `x.f()` may call a member as `f(x)`. Otherwise it keeps the default capture and is not sendable: do that work from a function without `this`, and give it what it needs.
 - `cpp2::unchecked_send(x)` sends a value on your word.
 
 The function becomes `cpp2::impl::tag_captures<...>(check, lambda)`, whose type derives from the lambda and says what it captured. It converts to `std::function` as the lambda would, and nothing is copied or moved beyond what the lambda itself does.
