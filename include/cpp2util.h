@@ -820,6 +820,31 @@ struct unchecked_sent
 template<typename T>
 [[nodiscard]] auto unchecked_send(T value) -> unchecked_sent<T> { return {std::move(value)}; }
 
+namespace impl {
+
+//  What a 'send' function expression becomes: its captures are each checked
+//  by sent_capture, and it says it is sendable
+template<typename F>
+struct sent : F
+{
+    using cpp2_sendable = std::true_type;
+};
+
+template<typename F>
+[[nodiscard]] auto make_sent(F function) -> sent<F> { return {std::move(function)}; }
+
+//  The capture it was given, as the closure would have taken it: nothing is
+//  copied or moved beyond that
+template<typename T>
+[[nodiscard]] auto sent_capture(T&& value) -> std::decay_t<T>
+{
+    static_assert(is_sendable_v<std::decay_t<T>>,
+        "a 'send' function captures something that is not sendable: capture a copy that owns its data, or use cpp2::unchecked_send");
+    return std::forward<T>(value);
+}
+
+}
+
 //  A value several threads reach on the writer's word, not checked
 template<typename T>
 struct unchecked_shared

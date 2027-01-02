@@ -470,6 +470,28 @@ A coroutine also:
 `#!cpp co_await` and `#!cpp co_yield` cannot be used inside an `inspect` expression, a `do` loop's `next` clause, or a contract condition, because those are emitted as lambdas. Await into a local first.
 
 
+## <a id="send"></a> `#!cpp send` — A function that may run on another thread
+
+This is part of the helixsolara/cppfront fork.
+
+`send` before a function expression checks that everything it captures is [sendable](safety.md#sendable), and marks the function as sendable:
+
+``` cpp title="A send function" hl_lines="3"
+start: (bytes: std::vector<std::byte>) =
+{
+    run_in_background(send :() = { decode(bytes$); });
+}
+```
+
+- Each capture is checked as the C++ compiles. A captured pointer (`x&$`, or `this` in a member function), `std::string_view`, `std::span`, or `std::shared_ptr` to something several threads may not reach is refused.
+- There is no default capture, so nothing reaches the function unchecked. A member must be copied into a local and captured.
+- `cpp2::unchecked_send(x)` sends a value on your word.
+
+The function becomes `cpp2::impl::make_sent(lambda)`, whose type derives from the lambda and has `cpp2_sendable`. It converts to `std::function` as the lambda would, and nothing is copied or moved beyond what the lambda itself does.
+
+`send` is a keyword only before `:(` or `:<`. Elsewhere it stays an ordinary name, so existing code keeps compiling.
+
+
 ## <a id="locked"></a> `#!cpp locked` — Data reached only under its lock
 
 This is part of the helixsolara/cppfront fork.
