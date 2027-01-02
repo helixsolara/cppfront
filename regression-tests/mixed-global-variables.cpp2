@@ -1,0 +1,40 @@
+//  Globals that every thread may reach: constant, made to be shared, or
+//  marked on the writer's word
+
+#include <atomic>
+#include <mutex>
+
+//  Its writer says that a global of it is safe
+fixture: @polymorphic_base type = {
+    public cpp2_unchecked_global: type == std::true_type;
+    public uses: int = 0;
+}
+
+special: type = {
+    this: fixture = ();
+}
+
+limit: const int = 10;
+origin: const std::string_view = "origin";
+count: std::atomic<int> = 0;
+guard: std::mutex = ();
+once: std::once_flag = ();
+first: fixture = ();
+second: special = ();
+loose: cpp2::unchecked_shared<int> = (3);
+Names: type == std::vector<std::string>;
+_: int = 1;
+
+static_assert( !cpp2::impl::is_allowed_global_v<int> );
+static_assert( !cpp2::impl::is_allowed_global_v<std::vector<int>> );
+static_assert( !cpp2::impl::is_allowed_global_v<int*> );
+
+main: () = {
+    count += 1;
+    loose.value += 1;
+    names: Names = ("one");
+    std::cout << limit << " " << origin << " " << count.load() << " " << loose.value << "\n";
+    std::cout << first.uses + second.uses + names.ssize() << "\n";
+    _ = guard&;
+    _ = once&;
+}

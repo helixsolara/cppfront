@@ -305,6 +305,9 @@
     #ifdef __cpp_lib_semaphore
         #include <semaphore>
     #endif
+    #ifdef __cpp_lib_barrier
+        #include <barrier>
+    #endif
     #ifdef __cpp_lib_latch
         #include <latch>
     #endif
@@ -709,6 +712,22 @@ inline constexpr bool is_thread_primitive_v<std::counting_semaphore<N>> = true;
 template<>
 inline constexpr bool is_thread_primitive_v<std::latch> = true;
 #endif
+#ifdef __cpp_lib_barrier
+template<typename Completion>
+inline constexpr bool is_thread_primitive_v<std::barrier<Completion>> = true;
+#endif
+template<>
+inline constexpr bool is_thread_primitive_v<std::atomic_flag> = true;
+template<>
+inline constexpr bool is_thread_primitive_v<std::once_flag> = true;
+template<>
+inline constexpr bool is_thread_primitive_v<std::timed_mutex> = true;
+template<>
+inline constexpr bool is_thread_primitive_v<std::recursive_timed_mutex> = true;
+#ifdef __cpp_lib_shared_timed_mutex
+template<>
+inline constexpr bool is_thread_primitive_v<std::shared_timed_mutex> = true;
+#endif
 
 template<typename T, typename... Ts>
 constexpr auto was_seen(types_seen<Ts...>) -> bool { return (std::is_same_v<T, Ts> || ...); }
@@ -782,6 +801,31 @@ inline constexpr bool is_sendable_v = impl::send_ok<T, impl::types_seen<>>();
 
 template<typename T>
 inline constexpr bool is_shareable_v = impl::share_ok<T, impl::types_seen<>>();
+
+namespace impl {
+
+//  Whether a namespace-scope object of this type is safe from every thread: it
+//  never changes, it may be shared, or its type says on its writer's word
+//  that it may be a global
+template<typename T>
+constexpr auto is_allowed_global() -> bool
+{
+    using U = std::remove_reference_t<T>;
+    if constexpr (requires { typename U::cpp2_unchecked_global; }) {
+        return U::cpp2_unchecked_global::value;
+    }
+    else if constexpr (std::is_const_v<U>) {
+        return true;
+    }
+    else {
+        return is_shareable_v<U>;
+    }
+}
+
+template<typename T>
+inline constexpr bool is_allowed_global_v = is_allowed_global<T>();
+
+}
 
 //  Work run on another thread must be shown to be sendable, since C++ can't
 //  see what a closure captured: it says so, or it holds nothing

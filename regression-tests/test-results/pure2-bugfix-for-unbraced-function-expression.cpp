@@ -28,7 +28,7 @@ class t {
 
 #line 14 "pure2-bugfix-for-unbraced-function-expression.cpp2"
 auto inline constexpr x{ cpp2::i32{0} };
-extern cpp2::i32 y;
+extern cpp2::i32 const y;
 
 //=== Cpp2 function definitions =================================================
 
@@ -57,5 +57,5 @@ auto const& x{t()};
 }
 
 #line 15 "pure2-bugfix-for-unbraced-function-expression.cpp2"
-cpp2::i32 y {0}; 
+cpp2::i32 const y {0}; 
 

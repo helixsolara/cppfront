@@ -22,7 +22,7 @@
 [[nodiscard]] auto main() -> int;
 
 #line 14 "mixed-postexpression-with-capture.cpp2"
-extern std::vector<int> vec;
+extern cpp2::unchecked_shared<std::vector<int>> vec;
 
 auto insert_at(cpp2::impl::in<int> where, cpp2::impl::in<int> val) -> void;
 using make_string_ret = std::string;
@@ -51,7 +51,7 @@ struct make_strings_ret { std::string a; std::string b; };
     std::cout << make_strings().a + make_strings().b + "\n";
 }
 
-std::vector<int> vec {}; 
+cpp2::unchecked_shared<std::vector<int>> vec {}; static_assert(cpp2::impl::is_allowed_global_v<decltype(vec)>, "global 'vec' can be changed by several threads at once - make it const, atomic or a type that locks (such as a 'synchronized'), or wrap it in cpp2::unchecked_shared"); 
 
 #line 16 "mixed-postexpression-with-capture.cpp2"
 auto insert_at(cpp2::impl::in<int> where, cpp2::impl::in<int> val) -> void
@@ -59,10 +59,10 @@ auto insert_at(cpp2::impl::in<int> where, cpp2::impl::in<int> val) -> void
 #line 19 "mixed-postexpression-with-capture.cpp2"
 {
     cpp2::finally_presuccess cpp2_finally_presuccess;
-    if (cpp2::cpp2_default.is_active() && !(cpp2::impl::cmp_less_eq(0,where) && cpp2::impl::cmp_less_eq(where,CPP2_UFCS(ssize)(vec))) ) { cpp2::cpp2_default.report_violation(""); }
-    cpp2_finally_presuccess.add([&, _1 = CPP2_UFCS(size)(vec)]{if (cpp2::cpp2_default.is_active() && !(CPP2_UFCS(size)(vec) == _1 + 1) ) { cpp2::cpp2_default.report_violation(""); }} );
+    if (cpp2::cpp2_default.is_active() && !(cpp2::impl::cmp_less_eq(0,where) && cpp2::impl::cmp_less_eq(where,CPP2_UFCS(ssize)((*cpp2::impl::assert_not_null(vec))))) ) { cpp2::cpp2_default.report_violation(""); }
+    cpp2_finally_presuccess.add([&, _1 = CPP2_UFCS(size)((*cpp2::impl::assert_not_null(vec)))]{if (cpp2::cpp2_default.is_active() && !(CPP2_UFCS(size)((*cpp2::impl::assert_not_null(vec))) == _1 + 1) ) { cpp2::cpp2_default.report_violation(""); }} );
 #line 20 "mixed-postexpression-with-capture.cpp2"
-    CPP2_UFCS(push_back)(vec, val);
+    CPP2_UFCS(push_back)((*cpp2::impl::assert_not_null(vec)), val);
 }
 
 #line 23 "mixed-postexpression-with-capture.cpp2"

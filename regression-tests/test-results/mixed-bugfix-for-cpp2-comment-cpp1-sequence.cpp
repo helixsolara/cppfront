@@ -11,12 +11,12 @@
 //=== Cpp2 type definitions and function declarations ===========================
 
 #line 1 "mixed-bugfix-for-cpp2-comment-cpp1-sequence.cpp2"
-extern cpp2::i32 x;
+extern cpp2::i32 const x;
 int main() { }
-            // ugh
+                  // ugh
 
 //=== Cpp2 function definitions =================================================
 
 #line 1 "mixed-bugfix-for-cpp2-comment-cpp1-sequence.cpp2"
-cpp2::i32 x {0}; 
+cpp2::i32 const x {0}; 
 

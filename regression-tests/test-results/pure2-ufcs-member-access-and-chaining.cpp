@@ -33,7 +33,7 @@ using fun_ret = int;
 #line 44 "pure2-ufcs-member-access-and-chaining.cpp2"
 //  And a test for non-local UFCS, which shouldn't do a [&] capture
 [[nodiscard]] auto f([[maybe_unused]] auto const& unnamed_param_1) -> int;
-extern int y;
+extern int const y;
 
 class mytype {
     public: static auto hun([[maybe_unused]] auto const& unnamed_param_1) -> void;
@@ -100,7 +100,7 @@ auto no_return([[maybe_unused]] auto const& unnamed_param_1) -> void{}
 
 #line 45 "pure2-ufcs-member-access-and-chaining.cpp2"
 [[nodiscard]] auto f([[maybe_unused]] auto const& unnamed_param_1) -> int { return 0;  }
-int y {CPP2_UFCS_NONLOCAL(f)(0)}; 
+int const y {CPP2_UFCS_NONLOCAL(f)(0)}; 
 
 #line 49 "pure2-ufcs-member-access-and-chaining.cpp2"
     auto mytype::hun([[maybe_unused]] auto const& unnamed_param_1) -> void{}

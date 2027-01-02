@@ -178,6 +178,34 @@ pointer, a move inside the function called, the right side of `&&` or `||`, a
 branch of `inspect`, and `move x.y`. A function that refills a moved `x` through
 an `inout` parameter **is** reported: take it as `out`.
 
+### <a id="mutable-globals"></a> Mutable globals (compile-time enforced)
+
+Every thread can reach a namespace-scope object, so it must be `const`, be
+[shareable](#sendable) (`std::atomic`, a mutex, `std::once_flag`, a type that
+locks), or be marked. The C++ compiler checks, since cppfront has no types.
+
+``` cpp
+limit: const int = 10;                  // fine
+hits:  std::atomic<int> = 0;            // fine
+total: int = 0;                         // error: changed by several threads
+names: cpp2::unchecked_shared<std::vector<std::string>> = ();  // on your word
+```
+
+A type whose globals are safe for a reason the compiler can't see says so, and
+derived types inherit it:
+
+``` cpp
+registrar: @polymorphic_base type = {
+    public cpp2_unchecked_global: type == std::true_type;
+}
+```
+
+**This breaks existing code with a plain mutable global**: make it `const`, make
+it atomic, or wrap it in `cpp2::unchecked_shared`.
+
+Not checked: a `static` local, a `const` pointer to something that changes, a
+`mutable` member, a global declared in Cpp1, and an object named `_`.
+
 ## <a id="sendable"></a> What may cross threads: sendable and shareable
 
 This is part of the helixsolara/cppfront fork. It follows Rust's `Send` and `Sync`.

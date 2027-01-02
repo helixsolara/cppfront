@@ -11,13 +11,13 @@ main: () -> int = {
     std::cout << make_strings().a + make_strings().b + "\n";
 }
 
-vec: std::vector<int> = ();
+vec: cpp2::unchecked_shared<std::vector<int>> = ();
 
 insert_at: (where: int, val: int)
-    pre ( 0 <= where && where <= vec.ssize() )
-    post( vec.size() == vec.size()$ + 1 )
+    pre ( 0 <= where && where <= vec*.ssize() )
+    post( vec*.size() == vec*.size()$ + 1 )
 = {
-    vec.push_back(val);
+    vec*.push_back(val);
 }
 
 make_string: () -> (ret: std::string = "xyzzy")

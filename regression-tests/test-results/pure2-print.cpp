@@ -19,7 +19,7 @@ class outer;
 //  Exercise the pretty-print visualizer for the various grammar elements
 
 #line 4 "pure2-print.cpp2"
-extern bool testing_enabled;
+extern bool const testing_enabled;
 
 class outer {
 
@@ -98,7 +98,7 @@ auto main() -> int;
 #line 1 "pure2-print.cpp2"
 
 #line 4 "pure2-print.cpp2"
-bool testing_enabled {false}; 
+bool const testing_enabled {false}; 
 
 #line 8 "pure2-print.cpp2"
     template<typename T> 
