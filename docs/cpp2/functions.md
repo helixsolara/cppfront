@@ -95,6 +95,8 @@ wrap_f: (
 
 A function can return either a single anonymous return value, or a return parameter list containing named return value(s). The default is `#!cpp -> void`.
 
+A function can't [return the address of its own local](safety.md#return-local-address).
+
 #### Single anonymous return values
 
 **`#!cpp ->` _kind_ `X`** to return a single unnamed value of type `X` using the same kinds as in the [parameters](#parameters) syntax, but where the only legal kinds are `move` (the default) or `forward` (with optional `forward_ref`; see below).  The type can be  `#!cpp -> void` to signify the function has no return value. If `X` is not `#!cpp void`, the function body must have a `#!cpp return /*value*/;` statement that returns a value of type `X` on every path that exits the function, or must be a single expression of type `X`.

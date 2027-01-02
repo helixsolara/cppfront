@@ -129,6 +129,27 @@ cppfront myfile.cpp2 -no-subscript-checks   # subscript bounds not checked
 
 
 
+### <a id="return-local-address"></a> Returning a local's address (compile-time enforced)
+
+`return x&;` is refused where `x` is destroyed as the function returns: a local
+that isn't `static`, a `copy` parameter, or an `in` or `move` parameter that is
+held by value.
+
+``` cpp
+first: () -> *int = {
+    x := 1;
+    return x&;      // error: 'x' is destroyed when the function returns
+}
+```
+
+An `inout` or `in_ref` parameter, a `static` local, a global and a member are
+fine, as is an `in` parameter too large to pass by value. Where only the C++
+compiler knows whether `x` is a reference, cppfront writes a `static_assert`.
+
+Only the address as the whole result is checked. A pointer stored first
+(`p := x&; return p;`), a member's or an element's address (`x.m&`, `x[0]&`),
+a returned view and a captured `x&$` aren't.
+
 ## <a id="sendable"></a> What may cross threads: sendable and shareable
 
 This is part of the helixsolara/cppfront fork. It follows Rust's `Send` and `Sync`.

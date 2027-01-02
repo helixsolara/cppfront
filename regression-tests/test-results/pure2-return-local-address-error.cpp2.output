@@ -1,0 +1,7 @@
+pure2-return-local-address-error.cpp2...
+pure2-return-local-address-error.cpp2(5,12): error: cannot return the address of local variable 'x': it is destroyed when the function returns - return it by value, or take it as an 'inout' parameter
+pure2-return-local-address-error.cpp2(9,12): error: cannot return the address of 'copy' parameter 'x': it is this function's own copy - take it by 'in_ref' or 'inout'
+pure2-return-local-address-error.cpp2(12,47): error: cannot return the address of 'copy' parameter 'x': it is this function's own copy - take it by 'in_ref' or 'inout'
+pure2-return-local-address-error.cpp2(17,12): error: cannot return the address of local variable 'p': it is destroyed when the function returns - return it by value, or take it as an 'inout' parameter
+pure2-return-local-address-error.cpp2(21,45): error: cannot return the address of local variable 'y': it is destroyed when the function returns - return it by value, or take it as an 'inout' parameter
+

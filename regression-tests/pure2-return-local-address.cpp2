@@ -1,0 +1,53 @@
+//  Returning these addresses is fine: the object outlives the function
+
+counter: int = 0;
+
+from_inout: (inout x: int) -> *int = {
+    return x&;
+}
+
+from_in_ref: (in_ref x: int) -> *const int = {
+    return x&;
+}
+
+from_large_in: (x: std::string) -> *const std::string = {
+    return x&;
+}
+
+from_static: () -> *int = {
+    static kept: int = 3;
+    return kept&;
+}
+
+from_global: () -> *int = {
+    return counter&;
+}
+
+from_reference: (inout x: int) -> *int = {
+    r: std::add_lvalue_reference_t<int> = x;
+    return r&;
+}
+
+from_loop: (names: std::vector<std::string>) -> *const std::string = {
+    for names do (name) {
+        return name&;
+    }
+    return nullptr;
+}
+
+box: type = {
+    public value: int = 4;
+    get: (inout this) -> *int = value&;
+    me: (inout this) -> *box = this&;
+}
+
+main: () = {
+    n := 5;
+    s: std::string = "text";
+    names: std::vector<std::string> = ("one");
+    b: box = ();
+    std::cout << from_inout(n)* << from_in_ref(n)* << from_large_in(s)* << "\n";
+    std::cout << from_static()* << from_global()* << from_reference(n)* << "\n";
+    std::cout << from_loop(names)* << b.get()* << b.me()*.value << "\n";
+    _ = n;
+}
