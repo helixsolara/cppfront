@@ -3535,6 +3535,126 @@ public:
 
 
     //-----------------------------------------------------------------------
+    //  The name in 'x&' or '(x&)', when that is the whole expression
+    //
+    auto returned_address_of(expression_node const& n)
+        -> token const*
+    {
+        auto postfix = n.expr->get_if_only_a_postfix_expression_node();
+        if (!postfix) {
+            return {};
+        }
+
+        if (
+            postfix->ops.empty()
+            && postfix->expr->expr.index() == primary_expression_node::expression_list
+            )
+        {
+            auto const& list = std::get<primary_expression_node::expression_list>(postfix->expr->expr);
+            return
+                std::ssize(list->expressions) == 1
+                ? returned_address_of(*list->expressions.front().expr)
+                : nullptr;
+        }
+
+        if (
+            std::ssize(postfix->ops) != 1
+            || postfix->ops.front().op->type() != lexeme::Ampersand
+            || postfix->expr->expr.index() != primary_expression_node::id_expression
+            )
+        {
+            return {};
+        }
+
+        auto const& id = std::get<primary_expression_node::id_expression>(postfix->expr->expr);
+        return
+            id->is_unqualified()
+            ? id->get_token()
+            : nullptr;
+    }
+
+
+    //-----------------------------------------------------------------------
+    //  Refuse returning the address of an object that dies with the function.
+    //  Where only the C++ compiler knows whether the name is a reference,
+    //  emit the check to go ahead of the 'return'
+    //
+    auto check_returned_address(expression_node const& n)
+        -> bool
+    {
+        auto tok = returned_address_of(n);
+        if (!tok) {
+            return true;
+        }
+
+        auto sym = sema.get_declaration_of(*tok);
+        if (
+            !sym
+            || !sym->declaration
+            || !sym->declaration->is_object()
+            || sym->member
+            || sym->return_param
+            || sym->declaration->is_static
+            || sema.is_captured(*tok)
+            )
+        {
+            return true;
+        }
+
+        auto const name = tok->to_string();
+
+        if (sym->parameter)
+        {
+            if (sym->parameter->pass == passing_style::copy)
+            {
+                errors.emplace_back(
+                    n.position(),
+                    "cannot return the address of 'copy' parameter '" + name
+                    + "': it is this function's own copy - take it by 'in_ref' or 'inout'"
+                );
+                return false;
+            }
+            if (
+                sym->parameter->pass != passing_style::in
+                && sym->parameter->pass != passing_style::move
+                )
+            {
+                return true;
+            }
+        }
+        else
+        {
+            if (!sym->declaration->parent_is_function() && !sym->declaration->parent_is_object()) {
+                return true;
+            }
+
+            auto const& type = std::get<declaration_node::an_object>(sym->declaration->type);
+            auto first = type->get_token();
+            if (
+                type->is_wildcard()
+                || type->is_pointer_qualified()
+                || (first && (first->type() == lexeme::Keyword || first->type() == lexeme::Cpp1MultiKeyword))
+                )
+            {
+                errors.emplace_back(
+                    n.position(),
+                    "cannot return the address of local variable '" + name
+                    + "': it is destroyed when the function returns - return it by value, or take it as an 'inout' parameter"
+                );
+                return false;
+            }
+        }
+
+        printer.print_cpp2(
+            "static_assert(std::is_lvalue_reference_v<decltype(" + name + ")>, \"the address of '" + name
+            + "' is returned, but '" + name + "' is this function's own object\"); ",
+            n.position()
+        );
+        return true;
+    }
+
+
+    //-----------------------------------------------------------------------
     //  The invariants a member checks as it returns: those of its type, if it
     //  can change the object, less the ones only a verifier reads
     //
@@ -3594,6 +3714,10 @@ public:
             )
         {
             printer.print_cpp2( "cpp2_finally_presuccess.run(); ", n.position() );
+        }
+
+        if (n.expression && !check_returned_address(*n.expression)) {
+            return;
         }
 
         printer.print_cpp2(is_co_return ? "co_return " : "return ", n.position());
@@ -5588,7 +5712,11 @@ public:
 
             if (!function_void_ret)
             {
-                if (!check_return_expression_lifetime(*n.expr)) {
+                if (
+                    !check_return_expression_lifetime(*n.expr)
+                    || !check_returned_address(*n.expr)
+                    )
+                {
                     return;
                 }
                 printer.print_cpp2("return ", n.position());
