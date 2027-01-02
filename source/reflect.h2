@@ -1974,6 +1974,44 @@ hashable: (inout t: meta::type_declaration) =
 
 //-----------------------------------------------------------------------
 //
+//  sendable
+//
+//  A type that may go to another thread because every member and base may
+//  (cpp2::is_sendable_v). A member that may not is an error, except in a
+//  template, which is sendable for the arguments that make its members so
+//
+sendable: (inout t: meta::type_declaration) =
+{
+    types: std::string = "";
+    checks: std::string = "";
+
+    for  t.get_member_objects()
+    do   (o)
+    {
+        type: std::string = "";
+        what: std::string = "";
+        if o.name() == "this" {
+            type = o.type();
+            what = "a base";
+        }
+        else {
+            type = "decltype((o.name())$)";
+            what = "member '(o.name())$'";
+        }
+        if !types.empty() {
+            types += ", ";
+        }
+        types += type;
+        checks += "\n        static_assert(cpp2::is_sendable_v<(type)$>, \"(what)$ of a @sendable type is not sendable\");";
+    }
+
+    t.add_member( "    cpp2_sendable: type == cpp2::send_if<(types)$>;" );
+    t.add_member( "    cpp2_check_sendable: () = {(checks)$\n    }" );
+}
+
+
+//-----------------------------------------------------------------------
+//
 //  reflect
 //
 //  Records a type's name and its fields, or an enum's enumerators, for
@@ -9093,6 +9131,9 @@ apply_metafunctions: (
         }
         else if name == "hashable" {
             hashable( rtype );
+        }
+        else if name == "sendable" {
+            sendable( rtype );
         }
         else if name == "basic_value" {
             basic_value( rtype );

@@ -157,6 +157,22 @@ A `struct` is a type with only public bases, objects, and functions, with no vir
 - there is a user-written `operator=`
 
 
+#### `sendable`
+
+This is part of the helixsolara/cppfront fork.
+
+A `sendable` type may go to another thread because every member and base may (see [what may cross threads](safety.md#sendable)). A member that may not is an error naming it:
+
+``` cpp title="A sendable type"
+job: @sendable type = {
+    public name: std::string = "";
+    public settings: std::shared_ptr<const settings_data> = ();
+}
+```
+
+A template is not refused: it is sendable for the arguments that make its members so, as `box<int>` is and `box<int*>` is not.
+
+
 #### `hashable`
 
 A `hashable` type provides a `hash: (this) -> size_t` function that performs a memberwise hash of its data members using `std::hash`.
