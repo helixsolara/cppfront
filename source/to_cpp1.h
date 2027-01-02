@@ -1719,7 +1719,8 @@ class cppfront
     {
         auto const pos   = n.position();
         auto const outer = std::ssize(held_locks);
-        auto guard = stack_size(current_names);
+        //  Not stack_size, whose return type isn't deduced yet here (GCC)
+        auto guard = finally([&, size = current_names.size()]{ current_names.resize(size); });
 
         printer.print_cpp2("{ ", pos);
         for (auto const& param : n.parameters->parameters)
