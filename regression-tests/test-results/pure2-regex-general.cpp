@@ -89,11 +89,11 @@ auto main() -> int;
     std::cout << "Search finds at position 3: " << CPP2_UFCS(group_start)(CPP2_UFCS_ARGS((), (search), "aaaAAaa")(regex_01), 0) << std::endl;
 
     auto count {0}; 
-    auto func {[&, _1 = (&count)](auto const& r) -> bool{
-      *cpp2::impl::assert_not_null(_1) += 1;
+    auto func {cpp2::impl::tag_captures<std::decay_t<decltype((&count))>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'(&count)', captured at pure2-regex-general.cpp2(14,7), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = (&count)](auto const& r) -> bool{
+      *cpp2::impl::assert_not_null(_0) += 1;
       std::cout << "Find all finds at position: " << CPP2_UFCS(group_start)(r, 0) << std::endl;
       return true; 
-    }}; 
+    })}; 
 
     std::string str {"aAAaAAaAAa"}; 
     regex_01.find_all(func, str);

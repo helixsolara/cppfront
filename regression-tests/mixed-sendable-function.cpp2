@@ -1,0 +1,57 @@
+#include <iostream>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <vector>
+
+//  A function expression whose captures may all go to another thread may go
+//  there itself
+
+run: <F> (copy work: F) =
+{
+    static_assert(cpp2::shows_sendable_work<F>());
+    thread: std::thread = (work);
+    thread.join();
+}
+
+//  Work for this thread takes any function
+here: <F> (copy work: F) = {
+    std::cout << "sendable: (cpp2::is_sendable_work_v<F>)$\n";
+    work();
+}
+
+counter: type =
+{
+    total: int = 40;
+
+    operator=: (out this) = { }
+
+    report: (this) =
+    {
+        copied := total;
+        run(:() = { std::cout << "member copy (copied$)$\n"; });
+
+        //  One that names a member refers to the object, so it stays here
+        name: std::string = "total";
+        here(:() = { std::cout << "member (name$)$ (total)$\n"; });
+    }
+}
+
+main: () = {
+    name: std::string = "worker";
+    values: std::vector<int> = (1, 2, 3);
+    shared := std::make_shared<std::string>("fixed");
+    constant: std::shared_ptr<const std::string> = shared;
+
+    run(:() = { std::cout << "(name$)$ has (values$.size())$ values\n"; });
+    run(:() = { std::cout << "shared (constant$*)$\n"; });
+    run(:() = { std::cout << "no captures\n"; });
+
+    //  A view is of what this thread owns
+    view: std::string_view = name;
+    here(:() = { std::cout << "view (view$)$\n"; });
+
+    c: counter = ();
+    c.report();
+}

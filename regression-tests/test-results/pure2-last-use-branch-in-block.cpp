@@ -187,7 +187,7 @@ auto main(int const argc_, char** argv_) -> int
     {
         if (yes) 
         {
-            auto f {[_0 = cpp2::move(e)]() mutable -> int { return *cpp2::impl::assert_not_null(_0);  }}; 
+            auto f {cpp2::impl::tag_captures<std::decay_t<decltype(e)>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'e', captured at pure2-last-use-branch-in-block.cpp2(146,31), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = cpp2::move(e)]() mutable -> int { return *cpp2::impl::assert_not_null(_0);  })}; 
             std::cout << "e: " << cpp2::move(f)() << "\n";
         }
     }

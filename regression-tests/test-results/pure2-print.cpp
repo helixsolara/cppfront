@@ -153,7 +153,7 @@ requires (true) inline CPP2_CONSTEXPR T outer::object_alias{ 42 };
 
             if (cpp2::cpp2_default.is_active() && !(true) ) { cpp2::cpp2_default.report_violation(""); }
 
-            return [_0 = (s + CPP2_ASSERT_IN_BOUNDS_LITERAL((m), 0))]() mutable -> std::string { return _0;  }(); 
+            return cpp2::impl::tag_captures<std::decay_t<decltype((s + CPP2_ASSERT_IN_BOUNDS_LITERAL((m), 0)))>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'(s + CPP2_ASSERT_IN_BOUNDS_LITERAL((m), 0))', captured at pure2-print.cpp2(53,41), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = (s + CPP2_ASSERT_IN_BOUNDS_LITERAL((m), 0))]() mutable -> std::string { return _0;  })(); 
         }
 
 #line 56 "pure2-print.cpp2"

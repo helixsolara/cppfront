@@ -866,27 +866,31 @@ template<typename T>
 
 namespace impl {
 
-//  What a 'send' function expression becomes: its captures are each checked
-//  by sent_capture, and it says it is sendable
-template<typename F>
-struct sent : F
+//  What a function expression with captures becomes: Ts are the types it
+//  captured, so it may cross threads when each of them may, and Check names
+//  the one that may not, and where it was captured
+template<typename F, typename Check, typename... Ts>
+struct tagged : F
 {
-    using cpp2_sendable = std::true_type;
+    using cpp2_sendable = send_if<Ts...>;
+    static constexpr void cpp2_check_sendable() { Check{}.template operator()<Ts...>(); }
 };
 
-template<typename F>
-[[nodiscard]] auto make_sent(F function) -> sent<F> { return {std::move(function)}; }
+template<typename... Ts, typename Check, typename F>
+[[nodiscard]] constexpr auto tag_captures(Check, F function) -> tagged<F, Check, Ts...> { return {std::move(function)}; }
 
-//  The capture it was given, as the closure would have taken it: nothing is
-//  copied or moved beyond that
-template<typename T>
-[[nodiscard]] auto sent_capture(T&& value) -> std::decay_t<T>
-{
-    static_assert(is_sendable_v<std::decay_t<T>>,
-        "a 'send' function captures something that is not sendable: capture a copy that owns its data, or use cpp2::unchecked_send");
-    return std::forward<T>(value);
 }
 
+//  Whether work may run on another thread, for what runs it to assert:
+//  where it may not because of a capture, the build stops at that capture
+//  too, naming it and where it was captured
+template<typename F>
+[[nodiscard]] constexpr auto shows_sendable_work() -> bool
+{
+    if constexpr (!is_sendable_work_v<F> && requires { F::cpp2_check_sendable(); }) {
+        F::cpp2_check_sendable();
+    }
+    return is_sendable_work_v<F>;
 }
 
 //  A value several threads reach on the writer's word, not checked

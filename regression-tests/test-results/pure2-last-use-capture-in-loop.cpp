@@ -45,7 +45,7 @@ auto main(int const argc_, char** argv_) -> int
     auto i {0}; 
     for( ; cpp2::impl::cmp_less(i,3); ++i ) 
     {
-        auto f {[_0 = a, _1 = i]() mutable -> int { return *cpp2::impl::assert_not_null(_0) + _1;  }}; 
+        auto f {cpp2::impl::tag_captures<std::decay_t<decltype(a)>, std::decay_t<decltype(i)>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'a', captured at pure2-last-use-capture-in-loop.cpp2(20,27), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'i', captured at pure2-last-use-capture-in-loop.cpp2(20,33), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = a, _1 = i]() mutable -> int { return *cpp2::impl::assert_not_null(_0) + _1;  })}; 
         std::cout << "a: " << cpp2::move(f)() << "\n";
     }
 
@@ -53,7 +53,7 @@ auto main(int const argc_, char** argv_) -> int
     auto b {std::make_shared<int>(10)}; 
     for ( auto const& n : { 1, 2 } ) 
     {
-        auto f {[_0 = b, _1 = n]() mutable -> int { return *cpp2::impl::assert_not_null(_0) + _1;  }}; 
+        auto f {cpp2::impl::tag_captures<std::decay_t<decltype(b)>, std::decay_t<decltype(n)>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'b', captured at pure2-last-use-capture-in-loop.cpp2(28,27), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'n', captured at pure2-last-use-capture-in-loop.cpp2(28,33), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = b, _1 = n]() mutable -> int { return *cpp2::impl::assert_not_null(_0) + _1;  })}; 
         std::cout << "b: " << cpp2::move(f)() << "\n";
     }
 
@@ -62,7 +62,7 @@ auto main(int const argc_, char** argv_) -> int
     auto j {0}; 
     do 
     {
-        auto f {[_0 = yes, _1 = c, _2 = j]() mutable -> int{if (_0) {return *cpp2::impl::assert_not_null(_1) + _2; }return 0; }}; 
+        auto f {cpp2::impl::tag_captures<std::decay_t<decltype(yes)>, std::decay_t<decltype(c)>, std::decay_t<decltype(j)>>([]<typename T1, typename T2, typename T3>{ static_assert(cpp2::is_sendable_v<T1>, "'yes', captured at pure2-last-use-capture-in-loop.cpp2(37,32), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'c', captured at pure2-last-use-capture-in-loop.cpp2(37,46), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T3>, "'j', captured at pure2-last-use-capture-in-loop.cpp2(37,52), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = yes, _1 = c, _2 = j]() mutable -> int{if (_0) {return *cpp2::impl::assert_not_null(_1) + _2; }return 0; })}; 
         std::cout << "c: " << cpp2::move(f)() << "\n";
     } while ( [&]{ 
     ++j ; return true; }() && 
@@ -75,7 +75,7 @@ auto main(int const argc_, char** argv_) -> int
     {
         if (yes) 
         {
-            auto f {[_0 = d, _1 = k]() mutable -> int { return *cpp2::impl::assert_not_null(_0) + _1;  }}; 
+            auto f {cpp2::impl::tag_captures<std::decay_t<decltype(d)>, std::decay_t<decltype(k)>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'d', captured at pure2-last-use-capture-in-loop.cpp2(50,31), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'k', captured at pure2-last-use-capture-in-loop.cpp2(50,37), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = d, _1 = k]() mutable -> int { return *cpp2::impl::assert_not_null(_0) + _1;  })}; 
             std::cout << "d: " << cpp2::move(f)() << "\n";
         }
     }
@@ -86,7 +86,7 @@ auto main(int const argc_, char** argv_) -> int
     auto m {0}; 
     for( ; cpp2::impl::cmp_less(m,2); ++m ) 
     {
-        auto f {[_0 = e, _1 = m]() mutable -> int{auto y {_0}; auto g {[_0 = cpp2::move(y)]() mutable -> int { return *cpp2::impl::assert_not_null(_0);  }}; return cpp2::move(g)() + _1; }}; 
+        auto f {cpp2::impl::tag_captures<std::decay_t<decltype(e)>, std::decay_t<decltype(m)>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'e', captured at pure2-last-use-capture-in-loop.cpp2(61,34), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'m', captured at pure2-last-use-capture-in-loop.cpp2(61,74), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = e, _1 = m]() mutable -> int{auto y {_0}; auto g {cpp2::impl::tag_captures<std::decay_t<decltype(y)>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'y', captured at pure2-last-use-capture-in-loop.cpp2(61,56), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = cpp2::move(y)]() mutable -> int { return *cpp2::impl::assert_not_null(_0);  })}; return cpp2::move(g)() + _1; })}; 
         std::cout << "e: " << cpp2::move(f)() << "\n";
     }
 
@@ -115,15 +115,15 @@ auto main(int const argc_, char** argv_) -> int
     //  A function expression in the loop's condition
     auto t {std::make_shared<int>(2)}; 
     auto u {0}; 
-    for( ; [_0 = u, _1 = t]() mutable -> bool { return cpp2::impl::cmp_less(_0,*cpp2::impl::assert_not_null(_1));  }(); ++u ) 
+    for( ; cpp2::impl::tag_captures<std::decay_t<decltype(u)>, std::decay_t<decltype(t)>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'u', captured at pure2-last-use-capture-in-loop.cpp2(90,25), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'t', captured at pure2-last-use-capture-in-loop.cpp2(90,30), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = u, _1 = t]() mutable -> bool { return cpp2::impl::cmp_less(_0,*cpp2::impl::assert_not_null(_1));  })(); ++u ) 
     {
         std::cout << "t: " << u << "\n";
     }
 
     //  Outside a loop, the last capture still moves
     auto z {std::make_shared<int>(50)}; 
-    auto first {[_0 = z]() mutable -> int { return *cpp2::impl::assert_not_null(_0);  }}; 
-    auto last {[_0 = cpp2::move(z)]() mutable -> int { return *cpp2::impl::assert_not_null(_0) + 1;  }}; 
+    auto first {cpp2::impl::tag_captures<std::decay_t<decltype(z)>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'z', captured at pure2-last-use-capture-in-loop.cpp2(97,27), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = z]() mutable -> int { return *cpp2::impl::assert_not_null(_0);  })}; 
+    auto last {cpp2::impl::tag_captures<std::decay_t<decltype(z)>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'z', captured at pure2-last-use-capture-in-loop.cpp2(98,26), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = cpp2::move(z)]() mutable -> int { return *cpp2::impl::assert_not_null(_0) + 1;  })}; 
     std::cout << "z: " << cpp2::move(first)() << " " << cpp2::move(last)() << "\n";
 }
 

@@ -48,9 +48,9 @@ auto main(int const argc_, char** argv_) -> int{
       std::cout << i;
    }
 
-   for (                            auto const& i : [_0 = args]() mutable -> decltype(auto) { return _0; }() ) static_cast<void>(i);
+   for (                            auto const& i : cpp2::impl::tag_captures<std::decay_t<decltype(args)>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'args', captured at pure2-for-loop-range-with-lambda.cpp2(26,23), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = args]() mutable -> decltype(auto) { return _0; })() ) static_cast<void>(i);
    for (                            auto const& j : [](auto&& x) -> decltype(auto) { return CPP2_FORWARD(x); }(args) ) static_cast<void>(j);
-   for (                                                              auto const& k : [](auto&& x) -> decltype(auto) { return CPP2_FORWARD(x); }(args) )  { bool cpp2_broke_1 = true; do static_cast<void>(k); while ((cpp2_broke_1 = false, false)); if (cpp2_broke_1) { break; } static_cast<void>([_0 = args]() mutable -> decltype(auto) { return _0; }()); }
+   for (                                                              auto const& k : [](auto&& x) -> decltype(auto) { return CPP2_FORWARD(x); }(args) )  { bool cpp2_broke_1 = true; do static_cast<void>(k); while ((cpp2_broke_1 = false, false)); if (cpp2_broke_1) { break; } static_cast<void>(cpp2::impl::tag_captures<std::decay_t<decltype(args)>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'args', captured at pure2-for-loop-range-with-lambda.cpp2(28,57), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = args]() mutable -> decltype(auto) { return _0; })()); }
    for (                                                              auto const& l : [](auto&& x) -> decltype(auto) { return CPP2_FORWARD(x); }(args) )  { bool cpp2_broke_1 = true; do static_cast<void>(l); while ((cpp2_broke_1 = false, false)); if (cpp2_broke_1) { break; } static_cast<void>([](auto&& x) -> decltype(auto) { return x; }(args)); }
 }
 

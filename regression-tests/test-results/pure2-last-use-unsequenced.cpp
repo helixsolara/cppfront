@@ -58,17 +58,17 @@ auto main() -> int
 
     //  Two function expressions capturing it, in two arguments
     auto q {std::make_shared<int>(3)}; 
-    std::cout << "two captures: " << two([_0 = q]() mutable -> int { return *cpp2::impl::assert_not_null(_0);  }, [_0 = q]() mutable -> int { return *cpp2::impl::assert_not_null(_0);  }) << "\n";
+    std::cout << "two captures: " << two(cpp2::impl::tag_captures<std::decay_t<decltype(q)>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'q', captured at pure2-last-use-unsequenced.cpp2(27,55), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = q]() mutable -> int { return *cpp2::impl::assert_not_null(_0);  }), cpp2::impl::tag_captures<std::decay_t<decltype(q)>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'q', captured at pure2-last-use-unsequenced.cpp2(27,74), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = q]() mutable -> int { return *cpp2::impl::assert_not_null(_0);  })) << "\n";
 
     //  A plain use beside a capture
     auto r {std::make_shared<int>(4)}; 
-    std::cout << "mixed: " << mixed(r, [_0 = r]() mutable -> int { return *cpp2::impl::assert_not_null(_0);  }) << "\n";
+    std::cout << "mixed: " << mixed(r, cpp2::impl::tag_captures<std::decay_t<decltype(r)>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'r', captured at pure2-last-use-unsequenced.cpp2(31,53), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = r]() mutable -> int { return *cpp2::impl::assert_not_null(_0);  })) << "\n";
 
     //  Still moved: a single use in a call, and two captures in one closure
     auto s {std::make_shared<int>(5)}; 
     std::cout << "single: " << pair(std::make_shared<int>(0), cpp2::move(s)) << "\n";
     auto u {std::make_shared<int>(6)}; 
-    auto one {[_0 = cpp2::move(u)]() mutable -> int { return *cpp2::impl::assert_not_null(_0) + *cpp2::impl::assert_not_null(_0);  }}; 
+    auto one {cpp2::impl::tag_captures<std::decay_t<decltype(u)>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'u', captured at pure2-last-use-unsequenced.cpp2(37,25), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = cpp2::move(u)]() mutable -> int { return *cpp2::impl::assert_not_null(_0) + *cpp2::impl::assert_not_null(_0);  })}; 
     std::cout << "one closure: " << cpp2::move(one)() << "\n";
 }
 

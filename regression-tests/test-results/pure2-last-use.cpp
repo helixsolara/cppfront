@@ -711,7 +711,7 @@ auto issue_850() -> void{
     std::vector v {1, 2, 3, 4, 5}; 
 
     //  Definite last use of v => move-capture v into f's closure
-    auto f {[_0 = cpp2::move(v)]() mutable -> auto&&{return _0; }}; 
+    auto f {cpp2::impl::tag_captures<std::decay_t<decltype(v)>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'v', captured at pure2-last-use.cpp2(162,42), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = cpp2::move(v)]() mutable -> auto&&{return _0; })}; 
 
     //  Now we can access the vector captured inside f()...
     CPP2_UFCS(push_back)(f(), 6);
@@ -1454,13 +1454,13 @@ auto g() -> void{
   static_cast<void>([]() -> void{
     auto x {cpp2_new<int>(0)}; 
     f_copy(std::move(cpp2::move(x)));
-    static_cast<void>([_0 = std::array<int,[](auto const& x) -> decltype(auto) { return identity(x); }(0)>()]() mutable -> decltype(auto) { return _0;  });// Fails on Clang 12 (lambda in unevaluated context).
+    static_cast<void>(cpp2::impl::tag_captures<std::decay_t<decltype(std::array<int,[](auto const& x) -> decltype(auto) { return identity(x); }(0)>())>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'std::array<int,[](auto const& x) -> decltype(auto) { return identity(x); }(0)>()', captured at pure2-last-use.cpp2(938,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = std::array<int,[](auto const& x) -> decltype(auto) { return identity(x); }(0)>()]() mutable -> decltype(auto) { return _0;  }));// Fails on Clang 12 (lambda in unevaluated context).
   });
 
   static_cast<void>([]() -> void{
     auto x {cpp2_new<int>(0)}; 
     f_inout(x);
-    static_cast<void>([_0 = ([_0 = cpp2::move(x)]() mutable -> decltype(auto) { return *cpp2::impl::assert_not_null(_0); })]() mutable -> int { return _0();  });
+    static_cast<void>(cpp2::impl::tag_captures<std::decay_t<decltype((cpp2::impl::tag_captures<std::decay_t<decltype(x)>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'x', captured at pure2-last-use.cpp2(944,29), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = cpp2::move(x)]() mutable -> decltype(auto) { return *cpp2::impl::assert_not_null(_0); })))>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'(cpp2::impl::tag_captures<std::decay_t<decltype(x)>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, \"'x', captured at pure2-last-use.cpp2(944,29), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send\"); }, [_0 = cpp2::move(x)]() mutable -> decltype(auto) { return *cpp2::impl::assert_not_null(_0); }))', captured at pure2-last-use.cpp2(944,22), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = (cpp2::impl::tag_captures<std::decay_t<decltype(x)>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'x', captured at pure2-last-use.cpp2(944,29), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = cpp2::move(x)]() mutable -> decltype(auto) { return *cpp2::impl::assert_not_null(_0); }))]() mutable -> int { return _0();  }));
   });
 }
 

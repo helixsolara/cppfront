@@ -33,7 +33,7 @@ auto insert_at(cpp2::impl::in<int> where, cpp2::impl::in<int> val) -> void;
             "hello", "2022"}; 
 
     std::string y {"\n"}; 
-    auto callback {[_0 = (&y)](auto const& x) mutable -> decltype(auto) { return std::cout << x << *cpp2::impl::assert_not_null(_0);  }}; 
+    auto callback {cpp2::impl::tag_captures<std::decay_t<decltype((&y))>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'(&y)', captured at mixed-captures-in-expressions-and-postconditions.cpp2(10,42), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = (&y)](auto const& x) mutable -> decltype(auto) { return std::cout << x << *cpp2::impl::assert_not_null(_0);  })}; 
 
     std::ranges::for_each(vec, callback);
     y = "-ish\n";

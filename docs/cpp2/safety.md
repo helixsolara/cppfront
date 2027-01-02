@@ -234,7 +234,7 @@ A type that says nothing is **not shareable**, except a `const T` whose `T` is s
 
 ### Work run on another thread
 
-C++ can't see what a closure captured, so work must be shown to be sendable: `cpp2::is_sendable_work_v<F>` is true for a function pointer, a closure or function object that holds nothing, and a type marked `cpp2_sendable`.
+C++ can't see what a closure captured, so work must be shown to be sendable: `cpp2::is_sendable_work_v<F>` is true for a function pointer, a closure or function object that holds nothing, and a type marked `cpp2_sendable`, which a [function expression with captures](functions.md#send) is when everything it captures is sendable. `cpp2::shows_sendable_work<F>()` gives the same answer for a `static_assert`, and also stops the build at the capture that may not go, naming it.
 
 ### Saying so yourself
 
