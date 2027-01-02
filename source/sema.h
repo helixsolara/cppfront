@@ -3475,6 +3475,592 @@ public:
 };
 
 
+//-----------------------------------------------------------------------
+//
+//  Use after move (helixsolara/cppfront fork)
+//
+//  After 'move x', where x is a local or parameter of the function, any
+//  use of x is refused if every path to it moved x and gave it no new
+//  value. A move on only some paths isn't reported, so that code whose
+//  branches are correlated stays valid.
+//
+//-----------------------------------------------------------------------
+//
+class moved_from_checker
+{
+    //  Each local that has been moved from, and the 'move'd name
+    using state = std::map<declaration_node const*, token const*>;
+
+    //  Empty where no path arrives, as after 'return'
+    using flow = std::optional<state>;
+
+    struct use_of {
+        token const*            name;
+        declaration_node const* decl;
+    };
+
+    struct loop {
+        token const* label;
+        flow         breaks    = {};
+        flow         continues = {};
+    };
+
+    sema const&                   names;
+    std::vector<error_entry>&     errors;
+    std::set<token const*>        reported;
+    std::vector<loop>             loops;
+    bool                          second_pass = false;
+
+    //  What one full expression does with the function's locals
+    //
+    struct effects
+    {
+        moved_from_checker&     checker;
+        std::vector<use_of>     uses;
+        std::vector<use_of>     moves;
+        std::vector<use_of>     revivals;
+        std::set<token const*>  ignored;
+        std::set<token const*>  conditional;
+        int                     inside_lambda  = 0;
+        int                     inside_inspect = 0;
+        int                     inside_type    = 0;
+
+        //  Finds the names that are moved, without asking anything of them
+        struct move_finder
+        {
+            std::set<token const*>& found;
+
+            auto start(expression_list_node::term const& n, int) -> void
+            {
+                if (n.pass == passing_style::move) {
+                    if (auto name = solo_name(*n.expr)) {
+                        found.insert(name);
+                    }
+                }
+            }
+            auto start(auto const&, int) -> void {}
+            auto end  (auto const&, int) -> void {}
+        };
+
+        //  The name, when the expression is just an unqualified name
+        static auto name_of(postfix_expression_node const* postfix)
+            -> token const*
+        {
+            if (
+                !postfix
+                || postfix->expr->expr.index() != primary_expression_node::id_expression
+                )
+            {
+                return {};
+            }
+            auto const& id = std::get<primary_expression_node::id_expression>(postfix->expr->expr);
+            return
+                id->is_unqualified()
+                ? id->get_token()
+                : nullptr;
+        }
+
+        static auto solo_name(expression_node const& n)
+            -> token const*
+        {
+            auto postfix = n.expr->get_if_only_a_postfix_expression_node();
+            return
+                postfix && postfix->ops.empty()
+                ? name_of(postfix)
+                : nullptr;
+        }
+
+        //  The object this names, if it's a local or parameter of this function
+        auto local(token const* name) const
+            -> declaration_node const*
+        {
+            auto sym = checker.names.get_declaration_of(name, inside_lambda > 0);
+            if (
+                !sym
+                || !sym->declaration
+                || !sym->declaration->is_object()
+                || sym->member
+                || sym->declaration->is_variadic
+                )
+            {
+                return {};
+            }
+            return sym->declaration;
+        }
+
+        auto start(token const& t, int) -> void
+        {
+            if (
+                inside_lambda == 0
+                && inside_type == 0
+                && !ignored.contains(&t)
+                )
+            {
+                if (auto decl = local(&t)) {
+                    uses.push_back({ &t, decl });
+                }
+            }
+        }
+
+        auto start(expression_list_node::term const& n, int) -> void
+        {
+            if (
+                inside_lambda > 0
+                || (n.pass != passing_style::move && n.pass != passing_style::out)
+                )
+            {
+                return;
+            }
+            auto name = solo_name(*n.expr);
+            auto decl = name ? local(name) : nullptr;
+            if (!decl) {
+                return;
+            }
+            if (n.pass == passing_style::out) {
+                ignored.insert(name);
+                revivals.push_back({ name, decl });
+            }
+            else if (
+                inside_inspect == 0
+                && !conditional.contains(name)
+                )
+            {
+                moves.push_back({ name, decl });
+            }
+        }
+
+        //  A move on the right of '&&' or '||' may not happen
+        template<typename Node>
+        auto moves_on_the_right(Node const& n) -> void
+        {
+            auto finder = move_finder{ conditional };
+            for (auto const& term : n.terms) {
+                term.expr->visit(finder, 0);
+            }
+        }
+
+        auto start(logical_or_expression_node  const& n, int) -> void { moves_on_the_right(n); }
+        auto start(logical_and_expression_node const& n, int) -> void { moves_on_the_right(n); }
+
+        auto start(assignment_expression_node const& n, int) -> void
+        {
+            if (
+                inside_lambda > 0
+                || std::ssize(n.terms) != 1
+                || n.terms.front().op->type() != lexeme::Assignment
+                )
+            {
+                return;
+            }
+            auto target = n.expr->get_if_only_a_postfix_expression_node();
+            auto name   = name_of(target);
+            if (!name) {
+                return;
+            }
+
+            if (*name == "_") {
+                //  '_ = x;' only says that x is meant to be unused
+                auto right = n.terms.front().expr->get_if_only_a_postfix_expression_node();
+                if (right && right->ops.empty()) {
+                    ignored.insert(name_of(right));
+                }
+                return;
+            }
+
+            if (std::ranges::all_of(
+                    target->ops,
+                    [](auto const& op){ return op.op->type() == lexeme::Dot && !op.expr_list; }
+                    ))
+            {
+                ignored.insert(name);
+                if (auto decl = local(name); decl && target->ops.empty()) {
+                    revivals.push_back({ name, decl });
+                }
+            }
+        }
+
+        auto start(postfix_expression_node const& n, int) -> void
+        {
+            //  Member names aren't uses of a local that shares them
+            for (auto const& op : n.ops) {
+                if (
+                    (op.op->type() == lexeme::Dot || op.op->type() == lexeme::DotDot)
+                    && op.id_expr
+                    )
+                {
+                    ignored.insert(op.id_expr->get_token());
+                }
+            }
+
+            //  These only name what they are given, moved from or not
+            auto const called =
+                n.expr->expr.index() == primary_expression_node::id_expression
+                ? std::get<primary_expression_node::id_expression>(n.expr->expr)->to_string()
+                : std::string{};
+            if (
+                called == "decltype"
+                || called == "type_of"
+                || called == "unchecked_moved_from"
+                || called == "cpp2::unchecked_moved_from"
+                )
+            {
+                for (auto const& op : n.ops) {
+                    if (op.expr_list) {
+                        for (auto const& argument : op.expr_list->expressions) {
+                            if (auto inner = solo_name(*argument.expr)) {
+                                ignored.insert(inner);
+                            }
+                        }
+                    }
+                }
+                return;
+            }
+
+            auto name = name_of(&n);
+            if (!name) {
+                return;
+            }
+
+            if (n.ops.empty()) {
+                return;
+            }
+            auto const first = n.ops.front().op->type();
+
+            //  A capture, 'x$', reads x where the lambda is written
+            if (inside_lambda > 0) {
+                if (first == lexeme::Dollar) {
+                    if (auto decl = local(name)) {
+                        uses.push_back({ name, decl });
+                    }
+                }
+                return;
+            }
+
+            //  Through '&' something may fill it, and these give it a new value
+            auto refills =
+                first == lexeme::Ampersand;
+            if (
+                !refills
+                && first == lexeme::Dot
+                && std::ssize(n.ops) > 1
+                && n.ops[0].id_expr
+                && n.ops[0].id_expr->get_token()
+                && n.ops[1].op->type() == lexeme::LeftParen
+                )
+            {
+                auto const member = n.ops[0].id_expr->get_token()->to_string();
+                refills =
+                    member == "clear"
+                    || member == "reset"
+                    || member == "assign"
+                    || member == "emplace";
+            }
+            if (refills) {
+                if (auto decl = local(name)) {
+                    ignored.insert(name);
+                    revivals.push_back({ name, decl });
+                }
+            }
+        }
+
+        auto start(declaration_node        const&, int) -> void { ++inside_lambda; }
+        auto end  (declaration_node        const&, int) -> void { --inside_lambda; }
+        auto start(inspect_expression_node const&, int) -> void { ++inside_inspect; }
+        auto end  (inspect_expression_node const&, int) -> void { --inside_inspect; }
+        auto start(type_id_node            const&, int) -> void { ++inside_type; }
+        auto end  (type_id_node            const&, int) -> void { --inside_type; }
+
+        auto start(auto const&, int) -> void {}
+        auto end  (auto const&, int) -> void {}
+    };
+
+    //  Checks an expression's uses against what arrives, then moves and
+    //  gives new values, in that order: 'x = f(move x);' leaves x usable
+    //
+    auto full_expression(auto& node, state& s)
+        -> void
+    {
+        auto found = effects{ *this };
+        node.visit(found, 0);
+
+        for (auto const& use : found.uses) {
+            auto moved = s.find(use.decl);
+            if (moved == s.end()) {
+                continue;
+            }
+            if (reported.insert(moved->second).second) {
+                auto const name = use.name->to_string();
+                errors.emplace_back(
+                    use.name->position(),
+                    second_pass
+                    ? "'" + name + "' is moved from in a loop, so the next iteration would use a moved-from value - give it a new value before it is used again"
+                    : "'" + name + "' is used after it was moved from on line " + std::to_string(moved->second->position().lineno)
+                      + " - give it a new value first, or write 'unchecked_moved_from(" + name + ")' to look at what the move left"
+                );
+            }
+            s.erase(moved);
+        }
+        for (auto const& move : found.moves) {
+            s.insert_or_assign(move.decl, move.name);
+        }
+        for (auto const& revival : found.revivals) {
+            s.erase(revival.decl);
+        }
+    }
+
+    static auto starts_with_throw(expression_node const& n)
+        -> bool
+    {
+        auto postfix = n.expr->get_if_only_a_postfix_expression_node();
+        return
+            postfix
+            && postfix->expr->expr.index() == primary_expression_node::id_expression
+            && std::get<primary_expression_node::id_expression>(postfix->expr->expr)->to_string() == "throw";
+    }
+
+    //  What is moved however control arrives
+    static auto meet(flow a, flow const& b)
+        -> flow
+    {
+        if (!a) {
+            return b;
+        }
+        if (b) {
+            std::erase_if(*a, [&](auto const& moved){ return !b->contains(moved.first); });
+        }
+        return a;
+    }
+
+    static auto forget(flow& in, parameter_declaration_node const* parameter)
+        -> void
+    {
+        if (in && parameter) {
+            in->erase(parameter->declaration.get());
+        }
+    }
+
+    auto walk(compound_statement_node& n, flow in)
+        -> flow
+    {
+        auto out = in;
+        for (auto const& statement : n.statements) {
+            out = walk(*statement, out);
+        }
+
+        if (n.handlers.empty()) {
+            return out;
+        }
+        //  A handler may start anywhere in the block, so it has only what
+        //  is moved both before and after it
+        auto const at_handler = meet(in, out);
+        for (auto const& handler : n.handlers) {
+            out = meet(out, walk(*handler.statement, at_handler));
+        }
+        return out;
+    }
+
+    auto walk(iteration_statement_node& n, flow in)
+        -> flow
+    {
+        assert(in && n.identifier);
+        auto const kind = n.identifier->to_string();
+
+        loops.push_back({ n.label });
+
+        //  One time through the loop, from what arrives at its top
+        auto body = [&](flow from) -> flow
+        {
+            if (!from) {
+                return from;
+            }
+            if (kind == "while") {
+                full_expression(*n.condition, *from);
+            }
+            forget(from, n.parameter.get());
+            from =
+                kind == "for"
+                ? walk(*n.body, from)
+                : walk(*n.statements, from);
+            from = meet(from, loops.back().continues);
+            if (from && n.next_expression) {
+                full_expression(*n.next_expression, *from);
+            }
+            if (from && kind == "do") {
+                full_expression(*n.condition, *from);
+            }
+            return from;
+        };
+
+        if (kind == "for") {
+            full_expression(*n.range, *in);
+        }
+
+        auto back = body(in);
+
+        auto const runs_once =
+            kind == "do" && n.condition->to_string() == "false";
+        if (back && !runs_once) {
+            auto const was = std::exchange(second_pass, true);
+            loops.back().continues = {};
+            body(back);
+            second_pass = was;
+        }
+
+        auto out = loops.back().breaks;
+        if (kind != "do") {
+            auto skipped = in;
+            if (kind == "while") {
+                full_expression(*n.condition, *skipped);
+            }
+            out = meet(meet(out, skipped), back);
+        }
+        else {
+            out = meet(out, back);
+        }
+
+        loops.pop_back();
+        return out;
+    }
+
+    auto walk(statement_node& n, flow in)
+        -> flow
+    {
+        if (!in) {
+            return in;
+        }
+        if (n.parameters) {
+            for (auto const& parameter : n.parameters->parameters) {
+                forget(in, parameter.get());
+            }
+        }
+
+        switch (n.statement.index())
+        {
+        break;case statement_node::expression: {
+            auto& expression = *std::get<statement_node::expression>(n.statement);
+            full_expression(*expression.expr, *in);
+            if (starts_with_throw(*expression.expr)) {
+                return {};
+            }
+        }
+
+        break;case statement_node::compound:
+            return walk(*std::get<statement_node::compound>(n.statement), in);
+
+        break;case statement_node::selection: {
+            auto& selection = *std::get<statement_node::selection>(n.statement);
+            full_expression(*selection.expression, *in);
+            auto taken = walk(*selection.true_branch, in);
+            return meet(
+                taken,
+                selection.false_branch ? walk(*selection.false_branch, in) : in
+            );
+        }
+
+        break;case statement_node::declaration: {
+            auto& declaration = *std::get<statement_node::declaration>(n.statement);
+            if (declaration.initializer) {
+                if (declaration.is_object()) {
+                    in = walk(*declaration.initializer, in);
+                }
+            }
+            if (declaration.is_function()) {
+                full_expression(declaration, *in);
+            }
+            if (in) {
+                in->erase(&declaration);
+            }
+        }
+
+        break;case statement_node::return_: {
+            auto& returned = *std::get<statement_node::return_>(n.statement);
+            if (returned.expression) {
+                full_expression(*returned.expression, *in);
+            }
+            return {};
+        }
+
+        break;case statement_node::iteration:
+            return walk(*std::get<statement_node::iteration>(n.statement), in);
+
+        break;case statement_node::contract:
+            full_expression(*std::get<statement_node::contract>(n.statement), *in);
+
+        break;case statement_node::inspect: {
+            auto& inspect = *std::get<statement_node::inspect>(n.statement);
+            full_expression(*inspect.expression, *in);
+            for (auto const& alternative : inspect.alternatives) {
+                walk(*alternative->statement, in);
+            }
+        }
+
+        //  'using captures::x;' makes 'x' name something else from here on
+        break;case statement_node::using_: {
+            auto const& used = *std::get<statement_node::using_>(n.statement);
+            if (!used.for_namespace()) {
+                auto const name = used.id->to_string();
+                std::erase_if(*in, [&](auto const& moved){
+                    auto const* declared = moved.first->name();
+                    return declared && name.ends_with("::" + declared->to_string());
+                });
+            }
+        }
+
+        break;case statement_node::jump: {
+            auto const& jump = *std::get<statement_node::jump>(n.statement);
+            for (auto target = loops.rbegin(); target != loops.rend(); ++target) {
+                if (
+                    !jump.label
+                    || (target->label && target->label->to_string() == jump.label->to_string())
+                    )
+                {
+                    auto& edge = *jump.keyword == "break" ? target->breaks : target->continues;
+                    edge = meet(edge, in);
+                    break;
+                }
+            }
+            return {};
+        }
+
+        break;default:
+            ;
+        }
+
+        return in;
+    }
+
+public:
+    moved_from_checker(
+        sema const&               names_,
+        std::vector<error_entry>& errors_
+    )
+        : names{ names_ }
+        , errors{ errors_ }
+    {
+    }
+
+    //  Checks the body of each function, lambdas included
+    auto check_all()
+        -> void
+    {
+        for (auto i = 0; i < std::ssize(names.symbols); ++i) {
+            auto sym = std::get_if<symbol::active::declaration>(&names.symbols[i].sym);
+            if (
+                sym
+                && sym->start
+                && sym->declaration
+                && sym->declaration->is_function()
+                && sym->declaration->initializer
+                )
+            {
+                loops.clear();
+                walk(*sym->declaration->initializer, state{});
+            }
+        }
+    }
+};
+
+
 }
 
 #endif

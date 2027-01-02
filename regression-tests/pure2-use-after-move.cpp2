@@ -1,0 +1,105 @@
+//  After a 'move', each of these gives the name a value again, or moves it
+//  on only some paths, and so stays valid
+
+take: (move s: std::string) = { std::cout << "took " << s << "\n"; }
+look: (s: std::string) = { std::cout << "look " << s << "\n"; }
+back: (move s: std::string) -> std::string = { return s + "+"; }
+fill: (out s: std::string) = { s = "filled"; }
+
+assigned: () = {
+    x: std::string = "a";
+    take(move x);
+    x = "b";
+    look(x);
+    take(x);
+}
+
+assigned_from_itself: () = {
+    x: std::string = "c";
+    x = back(move x);
+    look(x);
+}
+
+given_to_out: () = {
+    x: std::string = "d";
+    take(move x);
+    fill(out x);
+    look(x);
+}
+
+cleared: () = {
+    x: std::string = "e";
+    take(move x);
+    x.clear();
+    look(x);
+}
+
+pointed_at: () = {
+    x: std::string = "f";
+    take(move x);
+    p := x&;
+    p* = "g";
+    look(x);
+}
+
+one_branch: (which: bool) = {
+    x: std::string = "h";
+    if which {
+        take(move x);
+    }
+    look(x);
+}
+
+correlated: (which: bool) = {
+    x: std::string = "i";
+    if which {
+        take(move x);
+    }
+    if !which {
+        look(x);
+    }
+}
+
+move_then_leave: () = {
+    x: std::string = "j";
+    for 0 ..< 3 do (i) {
+        if i == 1 {
+            take(move x);
+            break;
+        }
+    }
+}
+
+refilled_each_time: () = {
+    (copy i := 0) while i < 2 next i++ {
+        x: std::string = "k";
+        take(move x);
+    }
+    y: std::string = "l";
+    do {
+        take(move y);
+    } while false;
+}
+
+left_behind: () = {
+    x: std::unique_ptr<int> = cpp2_new<int>(1);
+    y := (move x);
+    _ = y;
+    _ = decltype(x)();
+    if cpp2::unchecked_moved_from(x) == nullptr {
+        std::cout << "empty\n";
+    }
+}
+
+main: () = {
+    assigned();
+    assigned_from_itself();
+    given_to_out();
+    cleared();
+    pointed_at();
+    one_branch(false);
+    correlated(false);
+    move_then_leave();
+    refilled_each_time();
+    left_behind();
+}

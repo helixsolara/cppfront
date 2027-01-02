@@ -1939,6 +1939,7 @@ public:
                 if (!sema.apply_local_rules()) {
                     violates_initialization_safety = true;
                 }
+                moved_from_checker{ sema, errors }.check_all();
             }
             catch (std::runtime_error& e) {
                 errors.emplace_back(
@@ -2627,6 +2628,7 @@ public:
                 || n == "unchecked_cmp_greater_eq"
                 || n == "unchecked_div"
                 || n == "unchecked_dereference"
+                || n == "unchecked_moved_from"
                 || n == "unchecked_subscript"
                 )
             )

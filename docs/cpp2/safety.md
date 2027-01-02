@@ -150,6 +150,34 @@ Only the address as the whole result is checked. A pointer stored first
 (`p := x&; return p;`), a member's or an element's address (`x.m&`, `x[0]&`),
 a returned view and a captured `x&$` aren't.
 
+### <a id="use-after-move"></a> Use after `move` (compile-time enforced)
+
+After `move x`, where `x` is a local or parameter of the function, using `x`
+is refused until it is given a new value.
+
+``` cpp
+take(move x);
+x.size();           // error: 'x' is used after it was moved from
+x = "again";
+x.size();           // fine
+```
+
+A new value is `x = ...`, passing `out x`, `x.clear()`, `x.reset()`,
+`x.assign(...)`, `x.emplace(...)`, `x&` (something may fill it through the
+pointer), or declaring `x` again, as each turn of a loop does.
+
+`cpp2::unchecked_moved_from(x)` looks at what the move left:
+
+``` cpp
+if cpp2::unchecked_moved_from(x) == nullptr { }
+```
+
+**Only a value moved on every path is reported**, so that `if a { f(move x); }
+if !a { g(x); }` stays valid. Also not reported: a move through a reference or
+pointer, a move inside the function called, the right side of `&&` or `||`, a
+branch of `inspect`, and `move x.y`. A function that refills a moved `x` through
+an `inout` parameter **is** reported: take it as `out`.
+
 ## <a id="sendable"></a> What may cross threads: sendable and shareable
 
 This is part of the helixsolara/cppfront fork. It follows Rust's `Send` and `Sync`.

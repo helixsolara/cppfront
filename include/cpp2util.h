@@ -3217,6 +3217,16 @@ CPP2_FORCE_INLINE constexpr auto unchecked_div(auto&& t, auto&& u)
     return CPP2_FORWARD(t) / CPP2_FORWARD(u);
 }
 
+//  Look at what a 'move' left behind, which cppfront otherwise refuses. Takes
+//  an rvalue too, since a name's last use is emitted as a move
+//
+CPP2_FORCE_INLINE constexpr auto unchecked_moved_from(auto&& x)
+    -> decltype(auto)
+{
+    return static_cast<std::remove_reference_t<decltype(x)>&>(x);
+}
+
+
 CPP2_FORCE_INLINE constexpr auto unchecked_dereference(auto&& p) 
 -> decltype(auto)
     requires requires {*CPP2_FORWARD(p);}
