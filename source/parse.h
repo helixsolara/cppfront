@@ -2742,6 +2742,11 @@ struct statement_node
 
     bool marked_for_removal = false;    // for use during metafunctions which may replace members
 
+    //  'locked (s := x) { }': the parameters are the names for the locked data,
+    //  and lock_wait holds what 'wait (...)' was given, the condition last
+    token const*                          locked_keyword = nullptr;
+    std::unique_ptr<expression_list_node> lock_wait;
+
     //  API
     //
     auto is_expression () const -> bool { return statement.index() == expression;  }
@@ -3070,6 +3075,9 @@ auto statement_node::visit(auto& v, int depth)
     v.start(*this, depth);
     if (parameters) {
         parameters->visit(v, depth+1);
+    }
+    if (lock_wait) {
+        lock_wait->visit(v, depth+1);
     }
     try_visit<expression >(statement, v, depth);
     try_visit<compound   >(statement, v, depth);
@@ -6317,7 +6325,10 @@ auto pretty_print_visualize(statement_node const& n, int indent, bool no_indent 
     else
     {
         if (n.parameters) {
-            ret += std::string{"\n"} + pre(indent) + pretty_print_visualize(*n.parameters, indent);
+            ret += std::string{"\n"} + pre(indent) + (n.locked_keyword ? "locked " : "") + pretty_print_visualize(*n.parameters, indent);
+        }
+        if (n.lock_wait) {
+            ret += " wait " + pretty_print_visualize(*n.lock_wait, indent);
         }
 
         ret += try_pretty_print_visualize<statement_node::compound   >(n.statement, indent);
@@ -9166,6 +9177,21 @@ private:
             return;
         }
 
+        //  'locked (name := ...)': 'locked' is a word of the language only
+        //  here, since 'locked(name: ...)' means nothing else
+        if (
+            parameters_allowed
+            && curr().type() == lexeme::Identifier
+            && curr() == "locked"
+            && peek(1) && peek(1)->type() == lexeme::LeftParen
+            && peek(2) && peek(2)->type() == lexeme::Identifier
+            && peek(3) && peek(3)->type() == lexeme::Colon
+            )
+        {
+            n->locked_keyword = &curr();
+            next();
+        }
+
         //  If a parameter list is allowed here, try to parse one
         if (parameters_allowed) {
             n->parameters = parameter_declaration_list(false, true, false, true);
@@ -9183,6 +9209,11 @@ private:
                     }
                 }
             }
+        }
+
+        if (n->locked_keyword && !locked_statement_head(*n)) {
+            n = nullptr;
+            return;
         }
 
         //  Now handle the rest of the statement
@@ -9299,6 +9330,69 @@ private:
             n = nullptr;
             return;
         }
+    }
+
+
+    //G locked-statement:
+    //G     'locked' parameter-declaration-list lock-wait? compound-statement
+    //G
+    //G lock-wait:
+    //G     'wait' '(' expression-list ')'
+    //G
+    //  Checks the names a 'locked' statement declares, and takes its 'wait'
+    auto locked_statement_head(statement_node& n)
+        -> bool
+    {
+        auto const& keyword = *n.locked_keyword;
+        if (!n.parameters) {
+            error("'locked' needs names and what to lock, as in 'locked (s := state) { }'", false, keyword.position());
+            return false;
+        }
+
+        for (auto& param : n.parameters->parameters) {
+            if (
+                param->pass != passing_style::in
+                || !param->declaration->initializer
+                || !param->declaration->has_wildcard_type()
+                )
+            {
+                error("each name of 'locked' is written 'name := what_to_lock'", false, param->position());
+                return false;
+            }
+        }
+
+        if (
+            curr().type() == lexeme::Identifier
+            && curr() == "wait"
+            && peek(1) && peek(1)->type() == lexeme::LeftParen
+            )
+        {
+            if (std::ssize(n.parameters->parameters) != 1) {
+                error("'wait' needs a 'locked' statement of one name");
+                return false;
+            }
+            next();
+            auto open_paren = &curr();
+            next();
+            n.lock_wait = expression_list(open_paren, lexeme::RightParen);
+            if (
+                !n.lock_wait
+                || std::ssize(n.lock_wait->expressions) < 2
+                || curr().type() != lexeme::RightParen
+                )
+            {
+                error("'wait' takes what to wait on and then the condition, as in 'wait (changed, s.ready)'");
+                return false;
+            }
+            n.lock_wait->close_paren = &curr();
+            next();
+        }
+
+        if (curr().type() != lexeme::LeftBrace) {
+            error("the body of 'locked' must be enclosed with { }");
+            return false;
+        }
+        return true;
     }
 
 

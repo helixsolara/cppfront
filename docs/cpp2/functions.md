@@ -470,6 +470,54 @@ A coroutine also:
 `#!cpp co_await` and `#!cpp co_yield` cannot be used inside an `inspect` expression, a `do` loop's `next` clause, or a contract condition, because those are emitted as lambdas. Await into a local first.
 
 
+## <a id="locked"></a> `#!cpp locked` — Data reached only under its lock
+
+This is part of the helixsolara/cppfront fork.
+
+`locked (name := x) { ... }` locks `x` for the length of the body and gives its data the name `name`:
+
+``` cpp title="A locked statement" hl_lines="3"
+add: (inout state: guarded_queue, item: int) =
+{
+    locked (q := state) {
+        q.items.push_back(item);
+    }
+}
+```
+
+Of `x`, cppfront needs only a member `lock()` returning an object that holds the lock while it lives and dereferences to the data. cppfront doesn't provide such a type. The statement is emitted as:
+
+``` cpp title="What it becomes"
+{
+    auto&& cpp2_lock = (state).lock();
+    auto& q = *cpp2_lock;
+    // the body
+}
+```
+
+Several names are locked in the order written: `#!cpp locked (a := x, b := y) { }`.
+
+To wait until the data is ready, add `wait` with what to wait on and then the condition. Any arguments before the condition are passed on, and the condition becomes a predicate: `#!cpp cpp2_lock.wait(changed, <predicate>)`. The lock is released while waiting.
+
+``` cpp title="Waiting for a condition"
+locked (q := state) wait (changed, !q.items.empty()) {
+    first = q.items.front();
+}
+```
+
+A local used in the condition isn't moved from there, since the condition runs more than once. `wait` needs a `locked` statement of one name.
+
+### What is refused
+
+- `#!cpp co_await`, `#!cpp co_yield` and `#!cpp co_return` in the body, which would keep the lock while the coroutine waits.
+- Taking the address of the name, or of a part of it (`q&`, `q.items&`), and `#!cpp move q`: the data must not be reached after the lock ends.
+- Locks taken out of order. A lock object with a non-zero `#!cpp static constexpr int level` must have a higher level than those an enclosing or the same `locked` statement holds; otherwise the Cpp1 compiler fails a `#!cpp static_assert`.
+
+These checks don't follow references: a function that is passed `q` can still keep a reference to it.
+
+`locked` is a keyword only before `(name :`. Elsewhere it stays an ordinary name, so existing code keeps compiling.
+
+
 ## <a id="definite-last-use"></a> Move/forward from definite last use
 
 In a function body, a **definite last use** of a local name is a single use of that name in a statement that is not in a loop, where no control flow path after that statement mentions the name again.

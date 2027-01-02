@@ -505,6 +505,40 @@ using _uchar     = unsigned char;    // normally use u8 instead
 //
 namespace impl {
 
+//-----------------------------------------------------------------------
+//  The order of locks held together by 'locked' statements: a lock that
+//  has a non-zero static 'level' must be above those taken before it
+//-----------------------------------------------------------------------
+//
+template<typename G>
+constexpr auto lock_level() -> int
+{
+    if constexpr (requires { std::remove_cvref_t<G>::level; }) {
+        return std::remove_cvref_t<G>::level;
+    }
+    else {
+        return 0;
+    }
+}
+
+template<typename... Gs>
+constexpr auto locks_in_order() -> bool
+{
+    auto last    = 0;
+    auto ordered = true;
+    for (auto level : { lock_level<Gs>()... }) {
+        if (level != 0) {
+            ordered = ordered && level > last;
+            last = level;
+        }
+    }
+    return ordered;
+}
+
+}
+
+namespace impl {
+
 template< typename To, typename From >
 constexpr auto is_narrowing_v =
     // [dcl.init.list] 7.1
