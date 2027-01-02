@@ -32,7 +32,7 @@
 
     auto y {"\n"}; 
     std::ranges::for_each
-        (vec, [_0 = cpp2::move(y)](auto const& x) mutable -> decltype(auto) { return std::cout << _0 << x << _0;  });
+        (vec, cpp2::impl::tag_captures<std::decay_t<decltype(y)>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'y', captured at mixed-function-expression-with-repeated-capture.cpp2(14,36), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = cpp2::move(y)](auto const& x) mutable -> decltype(auto) { return std::cout << _0 << x << _0;  }));
 
     auto callback {[](auto& x) -> decltype(auto) { return x += "-ish";  }}; 
     std::ranges::for_each(vec, cpp2::move(callback));

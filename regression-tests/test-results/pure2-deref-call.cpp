@@ -35,7 +35,7 @@ auto main() -> int
     std::cout << "through a parameter: " << call_through(&g) << "\n";
 
     auto h {&g}; 
-    auto k {[_0 = cpp2::move(h)]() mutable -> int{return (*cpp2::impl::assert_not_null(_0))(); }}; 
+    auto k {cpp2::impl::tag_captures<std::decay_t<decltype(h)>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'h', captured at pure2-deref-call.cpp2(13,32), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = cpp2::move(h)]() mutable -> int{return (*cpp2::impl::assert_not_null(_0))(); })}; 
     std::cout << "through a capture: " << cpp2::move(k)() << "\n";
 
     auto p {std::make_unique<std::function<int()>>([]() -> int{return 7; })}; 

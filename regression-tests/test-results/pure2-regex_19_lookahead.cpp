@@ -2237,7 +2237,7 @@ auto main() -> int;
 #line 2 "pure2-regex_19_lookahead.cpp2"
   std::string result {""}; 
 
-  auto get_next {[_0 = (&resultExpr)](auto const& iter) mutable -> auto{
+  auto get_next {cpp2::impl::tag_captures<std::decay_t<decltype((&resultExpr))>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'(&resultExpr)', captured at pure2-regex_19_lookahead.cpp2(5,26), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = (&resultExpr)](auto const& iter) mutable -> auto{
   auto start {std::distance(CPP2_UFCS(cbegin)((*cpp2::impl::assert_not_null(_0))), iter)}; 
     auto firstDollar {CPP2_UFCS_ARGS((, auto&& cpp2_ufcs_a0), (find), "$", CPP2_FORWARD(cpp2_ufcs_a0))((*cpp2::impl::assert_not_null(_0)), start)}; 
     auto firstAt {CPP2_UFCS_ARGS((, auto&& cpp2_ufcs_a0), (find), "@", CPP2_FORWARD(cpp2_ufcs_a0))((*cpp2::impl::assert_not_null(_0)), cpp2::move(start))}; 
@@ -2249,7 +2249,7 @@ auto main() -> int;
   else {
    return CPP2_UFCS(cend)((*cpp2::impl::assert_not_null(_0))); 
   }
-  }}; 
+  })}; 
   auto extract_group_and_advance {[](auto& iter) -> auto{
     auto start {iter}; 
 
@@ -2909,13 +2909,13 @@ int i{0};
   if (!(cpp2::regex::any_token_matcher<char,false>(r.pos, ctx))) {r.matched = false;break;}
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_2_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_2_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9963,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9962,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_2 {cpp2::regex::make_on_return(cpp2::move(tmp_2_func))}; 
   static_cast<void>(cpp2::move(tmp_2));
@@ -3134,13 +3134,13 @@ int i{0};
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_1_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_1_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9948,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9947,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_1 {cpp2::regex::make_on_return(cpp2::move(tmp_1_func))}; 
   static_cast<void>(cpp2::move(tmp_1));
@@ -3182,13 +3182,13 @@ int i{0};
   else {break;}
   ctx.set_group_end(2, r.pos);
 
-  auto tmp_3_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(2);
+  auto tmp_3_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9909,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9908,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(2);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_3 {cpp2::regex::make_on_return(cpp2::move(tmp_3_func))}; 
   static_cast<void>(cpp2::move(tmp_3));
@@ -3285,13 +3285,13 @@ int i{0};
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_1_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_1_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9948,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9947,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_1 {cpp2::regex::make_on_return(cpp2::move(tmp_1_func))}; 
   static_cast<void>(cpp2::move(tmp_1));
@@ -3424,13 +3424,13 @@ int i{0};
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_1_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_1_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9948,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9947,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_1 {cpp2::regex::make_on_return(cpp2::move(tmp_1_func))}; 
   static_cast<void>(cpp2::move(tmp_1));
@@ -3472,13 +3472,13 @@ int i{0};
   else {break;}
   ctx.set_group_end(2, r.pos);
 
-  auto tmp_3_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(2);
+  auto tmp_3_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9909,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9908,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(2);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_3 {cpp2::regex::make_on_return(cpp2::move(tmp_3_func))}; 
   static_cast<void>(cpp2::move(tmp_3));
@@ -3575,13 +3575,13 @@ int i{0};
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_1_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_1_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9948,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9947,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_1 {cpp2::regex::make_on_return(cpp2::move(tmp_1_func))}; 
   static_cast<void>(cpp2::move(tmp_1));
@@ -3734,13 +3734,13 @@ int i{0};
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_0_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_0_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9931,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9930,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_0 {cpp2::regex::make_on_return(cpp2::move(tmp_0_func))}; 
   static_cast<void>(cpp2::move(tmp_0));
@@ -3858,13 +3858,13 @@ int i{0};
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_0_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_0_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9931,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9930,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_0 {cpp2::regex::make_on_return(cpp2::move(tmp_0_func))}; 
   static_cast<void>(cpp2::move(tmp_0));
@@ -4067,13 +4067,13 @@ int i{0};
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_0_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_0_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9871,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9870,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_0 {cpp2::regex::make_on_return(cpp2::move(tmp_0_func))}; 
   static_cast<void>(cpp2::move(tmp_0));
@@ -4262,13 +4262,13 @@ int i{0};
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_0_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_0_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9871,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9870,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_0 {cpp2::regex::make_on_return(cpp2::move(tmp_0_func))}; 
   static_cast<void>(cpp2::move(tmp_0));
@@ -4471,13 +4471,13 @@ int i{0};
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_0_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_0_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9871,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9870,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_0 {cpp2::regex::make_on_return(cpp2::move(tmp_0_func))}; 
   static_cast<void>(cpp2::move(tmp_0));
@@ -4666,13 +4666,13 @@ int i{0};
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_0_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_0_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9871,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9870,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_0 {cpp2::regex::make_on_return(cpp2::move(tmp_0_func))}; 
   static_cast<void>(cpp2::move(tmp_0));
@@ -4791,13 +4791,13 @@ template <typename CharT> [[nodiscard]] auto test_tests_19_lookahead::regex_15_m
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_0_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_0_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9942,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9941,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_0 {cpp2::regex::make_on_return(cpp2::move(tmp_0_func))}; 
   static_cast<void>(cpp2::move(tmp_0));
@@ -4902,13 +4902,13 @@ template <typename CharT> [[nodiscard]] auto test_tests_19_lookahead::regex_16_m
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_0_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_0_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9942,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9941,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_0 {cpp2::regex::make_on_return(cpp2::move(tmp_0_func))}; 
   static_cast<void>(cpp2::move(tmp_0));
@@ -5040,13 +5040,13 @@ int i{0};
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_0_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_0_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9931,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9930,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_0 {cpp2::regex::make_on_return(cpp2::move(tmp_0_func))}; 
   static_cast<void>(cpp2::move(tmp_0));
@@ -5164,13 +5164,13 @@ int i{0};
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_0_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_0_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9931,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9930,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_0 {cpp2::regex::make_on_return(cpp2::move(tmp_0_func))}; 
   static_cast<void>(cpp2::move(tmp_0));
@@ -5373,13 +5373,13 @@ int i{0};
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_0_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_0_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9871,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9870,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_0 {cpp2::regex::make_on_return(cpp2::move(tmp_0_func))}; 
   static_cast<void>(cpp2::move(tmp_0));
@@ -5568,13 +5568,13 @@ int i{0};
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_0_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_0_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9871,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9870,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_0 {cpp2::regex::make_on_return(cpp2::move(tmp_0_func))}; 
   static_cast<void>(cpp2::move(tmp_0));
@@ -5777,13 +5777,13 @@ int i{0};
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_0_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_0_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9871,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9870,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_0 {cpp2::regex::make_on_return(cpp2::move(tmp_0_func))}; 
   static_cast<void>(cpp2::move(tmp_0));
@@ -5972,13 +5972,13 @@ int i{0};
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_0_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_0_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9871,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9870,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_0 {cpp2::regex::make_on_return(cpp2::move(tmp_0_func))}; 
   static_cast<void>(cpp2::move(tmp_0));
@@ -6097,13 +6097,13 @@ template <typename CharT> [[nodiscard]] auto test_tests_19_lookahead::regex_23_m
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_0_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_0_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9942,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9941,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_0 {cpp2::regex::make_on_return(cpp2::move(tmp_0_func))}; 
   static_cast<void>(cpp2::move(tmp_0));
@@ -6208,13 +6208,13 @@ template <typename CharT> [[nodiscard]] auto test_tests_19_lookahead::regex_24_m
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_0_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_0_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9942,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9941,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_0 {cpp2::regex::make_on_return(cpp2::move(tmp_0_func))}; 
   static_cast<void>(cpp2::move(tmp_0));
@@ -6413,13 +6413,13 @@ int i{0};
   do {
   ctx.set_group_end(2, r.pos);
 
-  auto tmp_4_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(2);
+  auto tmp_4_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9874,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9873,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(2);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_4 {cpp2::regex::make_on_return(cpp2::move(tmp_4_func))}; 
   static_cast<void>(cpp2::move(tmp_4));
@@ -6522,13 +6522,13 @@ int i{0};
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_1_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_1_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9783,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9782,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_1 {cpp2::regex::make_on_return(cpp2::move(tmp_1_func))}; 
   static_cast<void>(cpp2::move(tmp_1));
@@ -6659,13 +6659,13 @@ int i{0};
   if (!(cpp2::regex::any_token_matcher<char,false>(r.pos, ctx))) {r.matched = false;break;}
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_3_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_3_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9920,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9919,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_3 {cpp2::regex::make_on_return(cpp2::move(tmp_3_func))}; 
   static_cast<void>(cpp2::move(tmp_3));
@@ -6794,13 +6794,13 @@ int i{0};
   if (!(cpp2::regex::any_token_matcher<char,false>(r.pos, ctx))) {r.matched = false;break;}
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_3_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_3_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9920,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9919,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_3 {cpp2::regex::make_on_return(cpp2::move(tmp_3_func))}; 
   static_cast<void>(cpp2::move(tmp_3));
@@ -7761,13 +7761,13 @@ int i{0};
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_1_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_1_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9930,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9929,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_1 {cpp2::regex::make_on_return(cpp2::move(tmp_1_func))}; 
   static_cast<void>(cpp2::move(tmp_1));
@@ -7852,13 +7852,13 @@ int i{0};
   do {
   ctx.set_group_end(2, r.pos);
 
-  auto tmp_3_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(2);
+  auto tmp_3_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9854,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9853,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(2);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_3 {cpp2::regex::make_on_return(cpp2::move(tmp_3_func))}; 
   static_cast<void>(cpp2::move(tmp_3));
@@ -8234,13 +8234,13 @@ int i{0};
   else {break;}
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_1_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_1_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9928,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9927,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_1 {cpp2::regex::make_on_return(cpp2::move(tmp_1_func))}; 
   static_cast<void>(cpp2::move(tmp_1));
@@ -8410,13 +8410,13 @@ int i{0};
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_3_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_3_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9887,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9886,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_3 {cpp2::regex::make_on_return(cpp2::move(tmp_3_func))}; 
   static_cast<void>(cpp2::move(tmp_3));
@@ -8744,13 +8744,13 @@ int i{0};
   do {
   ctx.set_group_end(2, r.pos);
 
-  auto tmp_4_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(2);
+  auto tmp_4_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9874,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9873,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(2);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_4 {cpp2::regex::make_on_return(cpp2::move(tmp_4_func))}; 
   static_cast<void>(cpp2::move(tmp_4));
@@ -8819,13 +8819,13 @@ int i{0};
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_1_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_1_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9812,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9811,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_1 {cpp2::regex::make_on_return(cpp2::move(tmp_1_func))}; 
   static_cast<void>(cpp2::move(tmp_1));
@@ -8987,13 +8987,13 @@ template <typename CharT> [[nodiscard]] auto test_tests_19_lookahead::regex_42_m
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_0_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_0_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9894,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9893,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_0 {cpp2::regex::make_on_return(cpp2::move(tmp_0_func))}; 
   static_cast<void>(cpp2::move(tmp_0));
@@ -9296,13 +9296,13 @@ int i{0};
   do {
   ctx.set_group_end(2, r.pos);
 
-  auto tmp_4_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(2);
+  auto tmp_4_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9810,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9809,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(2);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_4 {cpp2::regex::make_on_return(cpp2::move(tmp_4_func))}; 
   static_cast<void>(cpp2::move(tmp_4));
@@ -9371,13 +9371,13 @@ int i{0};
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_1_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_1_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9748,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9747,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_1 {cpp2::regex::make_on_return(cpp2::move(tmp_1_func))}; 
   static_cast<void>(cpp2::move(tmp_1));
@@ -9577,13 +9577,13 @@ int i{0};
   if (!(cpp2::regex::any_token_matcher<char,false>(r.pos, ctx))) {r.matched = false;break;}
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_5_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_5_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9860,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9859,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_5 {cpp2::regex::make_on_return(cpp2::move(tmp_5_func))}; 
   static_cast<void>(cpp2::move(tmp_5));
@@ -9732,13 +9732,13 @@ int i{0};
   do {
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_3_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_3_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9904,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9903,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_3 {cpp2::regex::make_on_return(cpp2::move(tmp_3_func))}; 
   static_cast<void>(cpp2::move(tmp_3));
@@ -9840,13 +9840,13 @@ int i{0};
   do {
   ctx.set_group_end(2, r.pos);
 
-  auto tmp_5_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(2);
+  auto tmp_5_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9814,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9813,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(2);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_5 {cpp2::regex::make_on_return(cpp2::move(tmp_5_func))}; 
   static_cast<void>(cpp2::move(tmp_5));
@@ -10096,13 +10096,13 @@ template <typename CharT> [[nodiscard]] auto test_tests_19_lookahead::regex_46_m
   if (!(cpp2::regex::any_token_matcher<char,true>(r.pos, ctx))) {r.matched = false;break;}
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_0_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_0_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9974,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9973,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_0 {cpp2::regex::make_on_return(cpp2::move(tmp_0_func))}; 
   static_cast<void>(cpp2::move(tmp_0));
@@ -10183,13 +10183,13 @@ template <typename CharT> [[nodiscard]] auto test_tests_19_lookahead::regex_47_m
   if (!(cpp2::regex::any_token_matcher<char,true>(r.pos, ctx))) {r.matched = false;break;}
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_0_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_0_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9974,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9973,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_0 {cpp2::regex::make_on_return(cpp2::move(tmp_0_func))}; 
   static_cast<void>(cpp2::move(tmp_0));
@@ -10284,13 +10284,13 @@ int i{0};
   if (!(cpp2::regex::any_token_matcher<char,true>(r.pos, ctx))) {r.matched = false;break;}
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_1_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_1_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9962,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9961,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_1 {cpp2::regex::make_on_return(cpp2::move(tmp_1_func))}; 
   static_cast<void>(cpp2::move(tmp_1));
@@ -10385,13 +10385,13 @@ int i{0};
   if (!(cpp2::regex::any_token_matcher<char,true>(r.pos, ctx))) {r.matched = false;break;}
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_1_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_1_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9962,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9961,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_1 {cpp2::regex::make_on_return(cpp2::move(tmp_1_func))}; 
   static_cast<void>(cpp2::move(tmp_1));
@@ -10486,13 +10486,13 @@ int i{0};
   if (!(cpp2::regex::any_token_matcher<char,true>(r.pos, ctx))) {r.matched = false;break;}
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_1_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_1_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9962,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9961,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_1 {cpp2::regex::make_on_return(cpp2::move(tmp_1_func))}; 
   static_cast<void>(cpp2::move(tmp_1));
@@ -10587,13 +10587,13 @@ int i{0};
   if (!(cpp2::regex::any_token_matcher<char,true>(r.pos, ctx))) {r.matched = false;break;}
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_1_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_1_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9962,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9961,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_1 {cpp2::regex::make_on_return(cpp2::move(tmp_1_func))}; 
   static_cast<void>(cpp2::move(tmp_1));
@@ -10763,13 +10763,13 @@ template <typename CharT> [[nodiscard]] auto test_tests_19_lookahead::regex_53_m
   ctx.set_group_start(1, r.pos);
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_0_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_0_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9992,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9991,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_0 {cpp2::regex::make_on_return(cpp2::move(tmp_0_func))}; 
   static_cast<void>(cpp2::move(tmp_0));
@@ -10841,13 +10841,13 @@ int i{0};
   else {break;}
   ctx.set_group_end(1, r.pos);
 
-  auto tmp_1_func {
-[&, _1 = (&r), _2 = (&ctx)]() mutable -> void{
-  if (!((*cpp2::impl::assert_not_null(_1)).matched)) {
-  (*cpp2::impl::assert_not_null(_2)).set_group_invalid(1);
+  auto tmp_1_func {cpp2::impl::tag_captures<std::decay_t<decltype((&r))>, std::decay_t<decltype((&ctx))>>([]<typename T1, typename T2>{ static_assert(cpp2::is_sendable_v<T1>, "'(&r)', captured at pure2-regex_19_lookahead.cpp2(-9980,17), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); static_assert(cpp2::is_sendable_v<T2>, "'(&ctx)', captured at pure2-regex_19_lookahead.cpp2(-9979,15), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, 
+[_0 = (&r), _1 = (&ctx)]() mutable -> void{
+  if (!((*cpp2::impl::assert_not_null(_0)).matched)) {
+  (*cpp2::impl::assert_not_null(_1)).set_group_invalid(1);
   }
   }
-  }; 
+  )}; 
 
   auto tmp_1 {cpp2::regex::make_on_return(cpp2::move(tmp_1_func))}; 
   static_cast<void>(cpp2::move(tmp_1));

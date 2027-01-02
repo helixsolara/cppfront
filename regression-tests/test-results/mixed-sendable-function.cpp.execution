@@ -1,0 +1,9 @@
+mixed-sendable-function.cpp
+worker has 3 values
+shared fixed
+no captures
+sendable: false
+view worker
+member copy 40
+sendable: false
+member total 40

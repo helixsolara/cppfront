@@ -472,26 +472,30 @@ A coroutine also:
 `#!cpp co_await` and `#!cpp co_yield` cannot be used inside an `inspect` expression, a `do` loop's `next` clause, or a contract condition, because those are emitted as lambdas. Await into a local first.
 
 
-## <a id="send"></a> `#!cpp send` — A function that may run on another thread
+## <a id="send"></a> Functions that may run on another thread
 
 This is part of the helixsolara/cppfront fork.
 
-`send` before a function expression checks that everything it captures is [sendable](safety.md#sendable), and marks the function as sendable:
+A function expression whose captures are all [sendable](safety.md#sendable) is sendable itself, with nothing to write:
 
-``` cpp title="A send function" hl_lines="3"
+``` cpp title="A function that may cross threads" hl_lines="3"
 start: (bytes: std::vector<std::byte>) =
 {
-    run_in_background(send :() = { decode(bytes$); });
+    run_in_background(:() = { decode(bytes$); });
 }
 ```
 
-- Each capture is checked as the C++ compiles. A captured pointer (`x&$`, or `this` in a member function), `std::string_view`, `std::span`, or `std::shared_ptr` to something several threads may not reach is refused.
-- There is no default capture, so nothing reaches the function unchecked. A member must be copied into a local and captured.
+What runs work elsewhere asks for this with `#!cpp static_assert(cpp2::shows_sendable_work<F>(), "...")`. A function that isn't sendable still works on its own thread; handed to another, the build stops with the capture that may not go, its file, line and column, and the call that needed it:
+
+```
+error: static assertion failed: 'view', captured at start.cpp2(11,25), may not cross threads: ...
+```
+
+- Each capture's type is checked as the C++ compiles. A captured pointer (`x&$`, or `this$`), `std::string_view`, `std::span`, or `std::shared_ptr` to something several threads may not reach is not sendable.
+- A function with captures has no default capture, so that it holds only what it captures. In a member function, one whose body says `this` or `that`, or names something the type declares, keeps the default capture and is not sendable: copy the member into a local and capture that. A member inherited from a base is reached as `this.name`.
 - `cpp2::unchecked_send(x)` sends a value on your word.
 
-The function becomes `cpp2::impl::make_sent(lambda)`, whose type derives from the lambda and has `cpp2_sendable`. It converts to `std::function` as the lambda would, and nothing is copied or moved beyond what the lambda itself does.
-
-`send` is a keyword only before `:(` or `:<`. Elsewhere it stays an ordinary name, so existing code keeps compiling.
+The function becomes `cpp2::impl::tag_captures<...>(check, lambda)`, whose type derives from the lambda and says what it captured. It converts to `std::function` as the lambda would, and nothing is copied or moved beyond what the lambda itself does.
 
 
 ## <a id="locked"></a> `#!cpp locked` — Data reached only under its lock

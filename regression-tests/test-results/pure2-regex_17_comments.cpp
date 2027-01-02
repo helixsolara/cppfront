@@ -127,7 +127,7 @@ auto main() -> int;
 #line 2 "pure2-regex_17_comments.cpp2"
   std::string result {""}; 
 
-  auto get_next {[_0 = (&resultExpr)](auto const& iter) mutable -> auto{
+  auto get_next {cpp2::impl::tag_captures<std::decay_t<decltype((&resultExpr))>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'(&resultExpr)', captured at pure2-regex_17_comments.cpp2(5,26), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = (&resultExpr)](auto const& iter) mutable -> auto{
   auto start {std::distance(CPP2_UFCS(cbegin)((*cpp2::impl::assert_not_null(_0))), iter)}; 
     auto firstDollar {CPP2_UFCS_ARGS((, auto&& cpp2_ufcs_a0), (find), "$", CPP2_FORWARD(cpp2_ufcs_a0))((*cpp2::impl::assert_not_null(_0)), start)}; 
     auto firstAt {CPP2_UFCS_ARGS((, auto&& cpp2_ufcs_a0), (find), "@", CPP2_FORWARD(cpp2_ufcs_a0))((*cpp2::impl::assert_not_null(_0)), cpp2::move(start))}; 
@@ -139,7 +139,7 @@ auto main() -> int;
   else {
    return CPP2_UFCS(cend)((*cpp2::impl::assert_not_null(_0))); 
   }
-  }}; 
+  })}; 
   auto extract_group_and_advance {[](auto& iter) -> auto{
     auto start {iter}; 
 

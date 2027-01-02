@@ -1045,6 +1045,29 @@ public:
 //
 //  cppfront: a compiler instance
 //
+//  Whether some token is 'this', 'that', or one of the names given
+struct name_finder
+{
+    std::vector<std::string_view> members;
+    bool                          found = false;
+
+    auto start(token const& t, int) -> void
+    {
+        //  A name after '.' is looked up in what is before it
+        auto const& before = (&t)[-1];
+        found = found
+            || t == "this"
+            || t == "that"
+            || (
+                before.type() != lexeme::Dot
+                && std::ranges::find(members, t.as_string_view()) != members.end()
+                );
+    }
+    auto start(auto const&, int) -> void { }
+    auto end  (auto const&, int) -> void { }
+};
+
+
 //-----------------------------------------------------------------------
 //
 struct function_prolog {
@@ -3927,7 +3950,8 @@ public:
         capture_group&  captures,
         source_position pos,
         bool            include_default_reference_capture = false,
-        bool            sent                              = false
+        declaration_node* function                        = nullptr,
+        std::string*    tag                               = nullptr
     )
         -> std::string
     {
@@ -3965,14 +3989,22 @@ public:
         auto lambda_intro = std::string("[");
         auto num_captures = 0;
 
-        //  A 'send' function has no default capture, so that nothing goes
-        //  to the other thread unchecked
+        //  A function expression with captures is tagged with their types, so
+        //  that it may cross threads when they may. It then has no default
+        //  capture, so that it holds nothing but them: in a member function,
+        //  that is only done where the body names no member
+        auto const in_member_function =
+            !current_functions.empty()
+            && current_functions.back().decl->is_function_with_this()
+            && !current_functions.back().decl->parent_is_namespace();
+
+        auto const tagged =
+            tag
+            && !captures.members.empty()
+            && (!in_member_function || !names_a_member(*function, *current_functions.back().decl));
+
         if (
-            (!sent
-                && !current_functions.empty()
-                && current_functions.back().decl->is_function_with_this()
-                && !current_functions.back().decl->parent_is_namespace()
-                )
+            (!tagged && in_member_function)
             || include_default_reference_capture
             )
         {
@@ -3985,6 +4017,9 @@ public:
         printer.emit_to_string(&lambda_intro);
 
         auto handled = std::vector<std::string>{};
+        auto types   = std::string{};
+        auto names   = std::string{};
+        auto checks  = std::string{};
         for (auto& cap : captures.members)
         {
             //  If we haven't handled a capture that looks like this one
@@ -3998,15 +4033,65 @@ public:
                     lambda_intro += ", ";
                 }
                 cap.cap_sym = "_"+std::to_string(num_captures);
-                auto const value = sent ? "cpp2::impl::sent_capture(" + cap.str + ")" : cap.str;
-                printer.print_cpp2(cap.cap_sym + " = " + value, pos);
+                printer.print_cpp2(cap.cap_sym + " = " + cap.str, pos);
+
+                if (tagged) {
+                    auto const separator = std::string{types.empty() ? "" : ", "};
+                    auto const type      = "T" + std::to_string(handled.size());
+                    types  += separator + "std::decay_t<decltype(" + cap.str_suppressed_move + ")>";
+                    names  += separator + "typename " + type;
+                    checks += " static_assert(cpp2::is_sendable_v<" + type + ">, " + unsendable_message(cap) + ");";
+                }
             }
             ++num_captures;
         }
         printer.emit_to_string();
         lambda_intro += "]";
 
+        if (tagged) {
+            *tag = "cpp2::impl::tag_captures<" + types + ">([]<" + names + ">{" + checks + " }, ";
+        }
+
         return lambda_intro;
+    }
+
+
+    //  Whether a function expression's body may name something of the object
+    //  it is written in: 'this', 'that', or a name the object's type declares
+    auto names_a_member(
+        declaration_node&       function,
+        declaration_node const& member_function
+    )
+        -> bool
+    {
+        auto finder = name_finder{};
+        assert(member_function.parent_declaration);
+        for (auto const* member : member_function.parent_declaration->get_nested_declarations()) {
+            if (member->has_name() && !member->has_name("this")) {
+                finder.members.push_back(member->name()->as_string_view());
+            }
+        }
+        function.visit(finder, 0);
+        return finder.found;
+    }
+
+
+    //  The compiler error for a capture that may not cross threads: its name
+    //  and where it is, as a string literal
+    auto unsendable_message(capture const& cap)
+        -> std::string
+    {
+        auto name = std::string{};
+        for (auto c : cap.str_suppressed_move) {
+            if (c == '\\' || c == '"') {
+                name += '\\';
+            }
+            name += c;
+        }
+        auto const pos  = cap.capture_expr->position();
+        auto const file = std::filesystem::path{sourcefile}.filename().string();
+        return "\"'" + name + "', captured at " + file + "(" + std::to_string(pos.lineno) + "," + std::to_string(pos.colno)
+            + "), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send\"";
     }
 
 
@@ -4031,18 +4116,19 @@ public:
 
             //  Handle an anonymous function
             if (decl->is_function()) {
-                auto lambda_intro = build_capture_lambda_intro_for(decl->captures, n.position(), false, decl->is_sent);
+                auto tag = std::string{};
+                auto lambda_intro = build_capture_lambda_intro_for(decl->captures, n.position(), false, decl.get(), &tag);
 
                 // Handle an anonymous generic function with explicit type list
                 if (decl->template_parameters) {
                     print_to_string(&lambda_intro, *decl->template_parameters, false, true);
                 }
 
-                if (decl->is_sent) {
-                    printer.print_cpp2("cpp2::impl::make_sent(", n.position());
+                if (!tag.empty()) {
+                    printer.print_cpp2(tag, n.position());
                 }
                 emit(*decl, lambda_intro);
-                if (decl->is_sent) {
+                if (!tag.empty()) {
                     printer.print_cpp2(")", n.position());
                 }
             }

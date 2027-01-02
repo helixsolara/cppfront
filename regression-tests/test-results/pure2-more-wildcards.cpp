@@ -23,7 +23,7 @@
 #line 1 "pure2-more-wildcards.cpp2"
 
 #line 2 "pure2-more-wildcards.cpp2"
-[[nodiscard]] auto less_than(auto const& value) -> decltype(auto) { return [_0 = value](auto const& x) mutable -> decltype(auto) { return cpp2::impl::cmp_less(x,_0);  };  }
+[[nodiscard]] auto less_than(auto const& value) -> decltype(auto) { return cpp2::impl::tag_captures<std::decay_t<decltype(value)>>([]<typename T1>{ static_assert(cpp2::is_sendable_v<T1>, "'value', captured at pure2-more-wildcards.cpp2(2,33), may not cross threads: capture a copy that owns its data, or use cpp2::unchecked_send"); }, [_0 = value](auto const& x) mutable -> decltype(auto) { return cpp2::impl::cmp_less(x,_0);  });  }
 
 #line 4 "pure2-more-wildcards.cpp2"
 [[nodiscard]] auto main() -> int
