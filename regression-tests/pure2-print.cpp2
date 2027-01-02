@@ -1,7 +1,7 @@
 
 //  Exercise the pretty-print visualizer for the various grammar elements
 
-testing_enabled: bool = false;
+testing_enabled: const bool = false;
 
 outer: @print type = {
 

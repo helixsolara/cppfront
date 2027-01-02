@@ -8792,6 +8792,26 @@ public:
             }
 
             printer.print_cpp2( "; ", n.position() );
+
+            //  A namespace-scope object is reached by every thread, and only
+            //  the C++ compiler knows whether its type allows that
+            if (
+                n.parent_is_namespace()
+                && printer.get_phase() == printer.phase2_func_defs
+                && !type->is_concept()
+                && !n.template_parameters
+                && !n.is_const()
+                && !n.has_name("_")
+                )
+            {
+                auto const name = print_to_string(*n.identifier);
+                printer.print_cpp2(
+                    "static_assert(cpp2::impl::is_allowed_global_v<decltype(" + name + ")>, \"global '" + name
+                    + "' can be changed by several threads at once - make it const, atomic or a type that locks"
+                    + " (such as a 'synchronized'), or wrap it in cpp2::unchecked_shared\"); ",
+                    n.position()
+                );
+            }
         }
     }
 

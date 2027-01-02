@@ -1,6 +1,6 @@
 test_condition_evaluation: (tag) -> bool = { std::cout << tag << "\n"; return true; }
 
-audit: bool = true;
+audit: std::atomic<bool> = true;
 
 main: () = {
     //  A few basic tests

@@ -15,7 +15,7 @@
 [[nodiscard]] auto test_condition_evaluation(auto const& tag) -> bool;
 
 #line 3 "pure2-contracts.cpp2"
-extern bool audit;
+extern std::atomic<bool> audit;
 
 auto main() -> int;
 
@@ -25,7 +25,7 @@ auto main() -> int;
 [[nodiscard]] auto test_condition_evaluation(auto const& tag) -> bool{std::cout << tag << "\n"; return true; }
 
 #line 3 "pure2-contracts.cpp2"
-bool audit {true}; 
+std::atomic<bool> audit {true}; static_assert(cpp2::impl::is_allowed_global_v<decltype(audit)>, "global 'audit' can be changed by several threads at once - make it const, atomic or a type that locks (such as a 'synchronized'), or wrap it in cpp2::unchecked_shared"); 
 
 #line 5 "pure2-contracts.cpp2"
 auto main() -> int{

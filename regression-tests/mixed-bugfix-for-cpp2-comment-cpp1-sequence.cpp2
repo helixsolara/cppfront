@@ -1,2 +1,2 @@
-x: i32 = 0; // ugh
+x: const i32 = 0; // ugh
 int main() { }

@@ -258,14 +258,14 @@ issue_857_2: @struct type = {
   a: std::unique_ptr<int>; // OK: No error about 'a' being unused.
 }
 
-gi: int = 0;
+gi: cpp2::unchecked_shared<int> = (0);
 issue_857_3: @struct type = {
-  i: std::add_lvalue_reference_t<int> = gi;
+  i: std::add_lvalue_reference_t<int> = gi.value;
   f: (move this) = f_inout(i); // OK: The implicit `this` is moved, not `i`.
 }
 issue_857_6: @struct type = {
   f: (move this) = f_inout(i); // OK: The implicit `this` is moved, not `i`.
-  i: std::add_lvalue_reference_t<int> = gi;
+  i: std::add_lvalue_reference_t<int> = gi.value;
 }
 
 issue_857_4: @struct type = {

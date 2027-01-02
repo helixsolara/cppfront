@@ -17,7 +17,7 @@ class box;
 //  Returning these addresses is fine: the object outlives the function
 
 #line 3 "pure2-return-local-address.cpp2"
-extern int counter;
+extern std::atomic<int> counter;
 
 [[nodiscard]] auto from_inout(int& x) -> int*;
 
@@ -31,7 +31,7 @@ extern int counter;
 [[nodiscard]] auto from_static() -> int*;
 
 #line 22 "pure2-return-local-address.cpp2"
-[[nodiscard]] auto from_global() -> int*;
+[[nodiscard]] auto from_global() -> std::atomic<int>*;
 
 #line 26 "pure2-return-local-address.cpp2"
 [[nodiscard]] auto from_reference(int& x) -> int*;
@@ -58,7 +58,7 @@ auto main() -> int;
 #line 1 "pure2-return-local-address.cpp2"
 
 #line 3 "pure2-return-local-address.cpp2"
-int counter {0}; 
+std::atomic<int> counter {0}; static_assert(cpp2::impl::is_allowed_global_v<decltype(counter)>, "global 'counter' can be changed by several threads at once - make it const, atomic or a type that locks (such as a 'synchronized'), or wrap it in cpp2::unchecked_shared"); 
 
 #line 5 "pure2-return-local-address.cpp2"
 [[nodiscard]] auto from_inout(int& x) -> int*{
@@ -82,7 +82,7 @@ int counter {0};
 }
 
 #line 22 "pure2-return-local-address.cpp2"
-[[nodiscard]] auto from_global() -> int*{
+[[nodiscard]] auto from_global() -> std::atomic<int>*{
     return &counter; 
 }
 
@@ -112,7 +112,7 @@ auto main() -> int{
     std::vector<std::string> names {"one"}; 
     box b {}; 
     std::cout << *cpp2::impl::assert_not_null(from_inout(n)) << *cpp2::impl::assert_not_null(from_in_ref(n)) << *cpp2::impl::assert_not_null(from_large_in(cpp2::move(s))) << "\n";
-    std::cout << *cpp2::impl::assert_not_null(from_static()) << *cpp2::impl::assert_not_null(from_global()) << *cpp2::impl::assert_not_null(from_reference(n)) << "\n";
+    std::cout << *cpp2::impl::assert_not_null(from_static()) << CPP2_UFCS(load)((*cpp2::impl::assert_not_null(from_global()))) << *cpp2::impl::assert_not_null(from_reference(n)) << "\n";
     std::cout << *cpp2::impl::assert_not_null(from_loop(cpp2::move(names))) << *cpp2::impl::assert_not_null(CPP2_UFCS(get)(b)) << (*cpp2::impl::assert_not_null(CPP2_UFCS(me)(b))).value << "\n";
     static_cast<void>(cpp2::move(n));
 }

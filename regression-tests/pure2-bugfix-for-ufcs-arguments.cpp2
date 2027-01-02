@@ -18,7 +18,7 @@ f: <_> (_: t) -> i32 = print_res(7);
 f: <_> (_: t, _) -> i32 = print_res(8);
 f: <_, U> (_: t, _, _) -> i32 = print_res(9);
 
-m: t       = ();
+m: const t       = ();
 n: const t = ();
 a: <_, U> _ == n;
 

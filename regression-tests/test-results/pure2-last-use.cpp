@@ -253,9 +253,9 @@ CPP2_REQUIRES_ (std::is_convertible_v<CPP2_TYPEOF(a_), std::add_const_t<std::uni
 #line 259 "pure2-last-use.cpp2"
 };
 
-extern int gi;
+extern cpp2::unchecked_shared<int> gi;
 class issue_857_3 {
-  public: std::add_lvalue_reference_t<int> i {gi}; 
+  public: std::add_lvalue_reference_t<int> i {gi.value}; 
   public: [[nodiscard]] auto f() && -> decltype(auto);
   public: issue_857_3(auto&& i_)
 CPP2_REQUIRES_ (std::is_convertible_v<CPP2_TYPEOF(i_), std::add_const_t<std::add_lvalue_reference_t<int>>&>) ;
@@ -268,7 +268,7 @@ public: issue_857_3();
 };
 class issue_857_6 {
   public: [[nodiscard]] auto f() && -> decltype(auto);
-  public: std::add_lvalue_reference_t<int> i {gi}; 
+  public: std::add_lvalue_reference_t<int> i {gi.value}; 
   public: issue_857_6(auto&& i_)
 CPP2_REQUIRES_ (std::is_convertible_v<CPP2_TYPEOF(i_), std::add_const_t<std::add_lvalue_reference_t<int>>&>) ;
 
@@ -735,7 +735,7 @@ requires (std::is_convertible_v<CPP2_TYPEOF(a_), std::add_const_t<std::unique_pt
                                                                             a = CPP2_FORWARD(a_);
                                                                             return *this;}
 #line 261 "pure2-last-use.cpp2"
-int gi {0}; 
+cpp2::unchecked_shared<int> gi {0}; static_assert(cpp2::impl::is_allowed_global_v<decltype(gi)>, "global 'gi' can be changed by several threads at once - make it const, atomic or a type that locks (such as a 'synchronized'), or wrap it in cpp2::unchecked_shared"); 
 
 #line 264 "pure2-last-use.cpp2"
   [[nodiscard]] auto issue_857_3::f() && -> decltype(auto) { return f_inout(cpp2::move(*this).i);  }

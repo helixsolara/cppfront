@@ -1,6 +1,6 @@
 //  Returning these addresses is fine: the object outlives the function
 
-counter: int = 0;
+counter: std::atomic<int> = 0;
 
 from_inout: (inout x: int) -> *int = {
     return x&;
@@ -19,7 +19,7 @@ from_static: () -> *int = {
     return kept&;
 }
 
-from_global: () -> *int = {
+from_global: () -> *std::atomic<int> = {
     return counter&;
 }
 
@@ -47,7 +47,7 @@ main: () = {
     names: std::vector<std::string> = ("one");
     b: box = ();
     std::cout << from_inout(n)* << from_in_ref(n)* << from_large_in(s)* << "\n";
-    std::cout << from_static()* << from_global()* << from_reference(n)* << "\n";
+    std::cout << from_static()* << from_global()*.load() << from_reference(n)* << "\n";
     std::cout << from_loop(names)* << b.get()* << b.me()*.value << "\n";
     _ = n;
 }

@@ -19,7 +19,7 @@
 [[nodiscard]] auto main() -> int;
 
 #line 17 "mixed-captures-in-expressions-and-postconditions.cpp2"
-extern std::vector<int> vec;
+extern cpp2::unchecked_shared<std::vector<int>> vec;
 
 auto insert_at(cpp2::impl::in<int> where, cpp2::impl::in<int> val) -> void;
 
@@ -40,7 +40,7 @@ auto insert_at(cpp2::impl::in<int> where, cpp2::impl::in<int> val) -> void;
     std::ranges::for_each(cpp2::move(vec), cpp2::move(callback));
 }
 
-std::vector<int> vec {}; 
+cpp2::unchecked_shared<std::vector<int>> vec {}; static_assert(cpp2::impl::is_allowed_global_v<decltype(vec)>, "global 'vec' can be changed by several threads at once - make it const, atomic or a type that locks (such as a 'synchronized'), or wrap it in cpp2::unchecked_shared"); 
 
 #line 19 "mixed-captures-in-expressions-and-postconditions.cpp2"
 auto insert_at(cpp2::impl::in<int> where, cpp2::impl::in<int> val) -> void
@@ -48,9 +48,9 @@ auto insert_at(cpp2::impl::in<int> where, cpp2::impl::in<int> val) -> void
 #line 22 "mixed-captures-in-expressions-and-postconditions.cpp2"
 {
     cpp2::finally_presuccess cpp2_finally_presuccess;
-    if (cpp2::cpp2_default.is_active() && !(cpp2::impl::cmp_less_eq(0,where) && cpp2::impl::cmp_less_eq(where,CPP2_UFCS(ssize)(vec))) ) { cpp2::cpp2_default.report_violation(""); }
-    cpp2_finally_presuccess.add([&, _1 = CPP2_UFCS(ssize)(vec)]{if (cpp2::cpp2_default.is_active() && !(CPP2_UFCS(ssize)(vec) == _1 + 1) ) { cpp2::cpp2_default.report_violation(""); }} );
+    if (cpp2::cpp2_default.is_active() && !(cpp2::impl::cmp_less_eq(0,where) && cpp2::impl::cmp_less_eq(where,CPP2_UFCS(ssize)((*cpp2::impl::assert_not_null(vec))))) ) { cpp2::cpp2_default.report_violation(""); }
+    cpp2_finally_presuccess.add([&, _1 = CPP2_UFCS(ssize)((*cpp2::impl::assert_not_null(vec)))]{if (cpp2::cpp2_default.is_active() && !(CPP2_UFCS(ssize)((*cpp2::impl::assert_not_null(vec))) == _1 + 1) ) { cpp2::cpp2_default.report_violation(""); }} );
 #line 23 "mixed-captures-in-expressions-and-postconditions.cpp2"
-    static_cast<void>(CPP2_UFCS(insert)(vec, CPP2_UFCS(begin)(vec) + where, val));
+    static_cast<void>(CPP2_UFCS(insert)((*cpp2::impl::assert_not_null(vec)), CPP2_UFCS(begin)((*cpp2::impl::assert_not_null(vec))) + where, val));
 }
 

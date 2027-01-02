@@ -106,8 +106,8 @@ For example:
 ``` cpp title="Using contract predicates" hl_lines="1 3 4 7"
 is_checked_build: bool == SEE_BUILD_FLAG;   // a static (compile-time) predicate
 
-checking_enabled: bool =  /*...*/ ;         // a dynamic (run-time) predicate,
-                                            // could change as the program runs
+checking_enabled: std::atomic<bool> = /*...*/ ;  // a dynamic (run-time) predicate,
+                                                 // could change as the program runs
 
 func: () = {
     assert<audit, is_checked_build, checking_enabled>( condition );

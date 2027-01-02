@@ -43,7 +43,7 @@ get_i: (r) -> int = {
 
 //  And a test for non-local UFCS, which shouldn't do a [&] capture
 f: (_)->int = 0;
-y: int = 0.f();
+y: const int = 0.f();
 
 mytype: type = {
     hun: (_) = { }

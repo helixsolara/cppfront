@@ -46,7 +46,7 @@ template<typename UnnamedTypeParam1_4> [[nodiscard]] auto f([[maybe_unused]] cpp
 template<typename UnnamedTypeParam1_5> [[nodiscard]] auto f([[maybe_unused]] cpp2::impl::in<t> unnamed_param_1, [[maybe_unused]] auto const& unnamed_param_2) -> cpp2::i32;
 template<typename UnnamedTypeParam1_6, typename U> [[nodiscard]] auto f([[maybe_unused]] cpp2::impl::in<t> unnamed_param_1, [[maybe_unused]] auto const& unnamed_param_2, [[maybe_unused]] auto const& unnamed_param_3) -> cpp2::i32;
 
-extern t m;
+extern t const m;
 extern t const n;
 template<typename UnnamedTypeParam1_7, typename U> auto inline constexpr a{ n };
 
@@ -123,7 +123,7 @@ template<typename UnnamedTypeParam1_5> [[nodiscard]] auto f([[maybe_unused]] cpp
 #line 19 "pure2-bugfix-for-ufcs-arguments.cpp2"
 template<typename UnnamedTypeParam1_6, typename U> [[nodiscard]] auto f([[maybe_unused]] cpp2::impl::in<t> unnamed_param_1, [[maybe_unused]] auto const& unnamed_param_2, [[maybe_unused]] auto const& unnamed_param_3) -> cpp2::i32 { return print_res(9);  }
 
-t m {}; 
+t const m {}; 
 t const n {}; 
 
 #line 25 "pure2-bugfix-for-ufcs-arguments.cpp2"
