@@ -1,5 +1,4 @@
 
-#define CPP2_INCLUDE_STD         Yes
 
 //=== Cpp2 type declarations ====================================================
 
@@ -139,7 +138,7 @@ auto main() -> int{
 
     auto z {std::move(x)}; 
     CPP2_UFCS_ARGS((), (print), "   mv-construct  ", " <- ")(z);
-    CPP2_UFCS_ARGS((), (print), "", "\n")(cpp2::move(x));
+    CPP2_UFCS_ARGS((), (print), "", "\n")(cpp2::unchecked_moved_from(cpp2::move(x)));
 
     z = y;
     CPP2_UFCS_ARGS((), (print), "   cp-assign     ", " <- ")(z);
@@ -147,6 +146,6 @@ auto main() -> int{
 
     z = { std::move(y) };
     CPP2_UFCS_ARGS((), (print), "   mv-assign     ", " <- ")(cpp2::move(z));
-    CPP2_UFCS_ARGS((), (print), "", "\n")(cpp2::move(y));
+    CPP2_UFCS_ARGS((), (print), "", "\n")(cpp2::unchecked_moved_from(cpp2::move(y)));
 }
 

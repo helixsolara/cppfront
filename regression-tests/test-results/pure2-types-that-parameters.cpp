@@ -1,5 +1,4 @@
 
-#define CPP2_INCLUDE_STD         Yes
 
 //=== Cpp2 type declarations ====================================================
 
@@ -77,7 +76,7 @@ auto main() -> int{
 
     std::cout << "-----\n";
     auto z {std::move(x)}; 
-    CPP2_UFCS(print)(cpp2::move(x));
+    CPP2_UFCS(print)(cpp2::unchecked_moved_from(cpp2::move(x)));
     CPP2_UFCS(print)(cpp2::move(z));
 }
 

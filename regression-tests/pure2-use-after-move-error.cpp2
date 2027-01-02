@@ -1,0 +1,74 @@
+//  Each use marked 'x' here is of a value that every path has moved from
+
+take: (move s: std::string) = { }
+look: (s: std::string) = { }
+
+straight: () = {
+    x: std::string = "one";
+    take(move x);
+    look(x);
+}
+
+twice: () = {
+    x: std::string = "one";
+    take(move x);
+    take(move x);
+}
+
+both_branches: (which: bool) = {
+    x: std::string = "one";
+    if which {
+        take(move x);
+    }
+    else {
+        take(move x);
+    }
+    look(x);
+}
+
+other_returns: (which: bool) = {
+    x: std::string = "one";
+    if which {
+        return;
+    }
+    else {
+        take(move x);
+    }
+    look(x);
+}
+
+in_a_loop: () = {
+    x: std::string = "one";
+    (copy i := 0) while i < 3 next i++ {
+        take(move x);
+    }
+}
+
+captured: () = {
+    x: std::string = "one";
+    take(move x);
+    f := :() = { look(x$); };
+    f();
+}
+
+through_ufcs: () = {
+    x: std::string = "one";
+    take(move x);
+    _ = x.size();
+}
+
+parameter: (copy x: std::string) = {
+    take(move x);
+    look(x);
+}
+
+in_a_lambda: () = {
+    f := :() = {
+        x: std::string = "one";
+        take(move x);
+        look(x);
+    };
+    f();
+}
+
+main: () = { }

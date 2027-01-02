@@ -53,7 +53,7 @@ main: () = {
 
     z := (move x);
     z.print("   mv-construct  ", " <- ");
-    x.print("", "\n");
+    cpp2::unchecked_moved_from(x).print("", "\n");
 
     z = y;
     z.print("   cp-assign     ", " <- ");
@@ -61,5 +61,5 @@ main: () = {
 
     z = (move y);
     z.print("   mv-assign     ", " <- ");
-    y.print("", "\n");
+    cpp2::unchecked_moved_from(y).print("", "\n");
 }

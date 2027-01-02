@@ -33,6 +33,6 @@ main: () = {
 
     std::cout << "-----\n";
     z := (move x);
-    x.print();
+    cpp2::unchecked_moved_from(x).print();
     z.print();
 }

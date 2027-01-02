@@ -1,0 +1,11 @@
+pure2-use-after-move-error.cpp2...
+pure2-use-after-move-error.cpp2(9,10): error: 'x' is used after it was moved from on line 8 - give it a new value first, or write 'unchecked_moved_from(x)' to look at what the move left
+pure2-use-after-move-error.cpp2(15,15): error: 'x' is used after it was moved from on line 14 - give it a new value first, or write 'unchecked_moved_from(x)' to look at what the move left
+pure2-use-after-move-error.cpp2(26,10): error: 'x' is used after it was moved from on line 21 - give it a new value first, or write 'unchecked_moved_from(x)' to look at what the move left
+pure2-use-after-move-error.cpp2(37,10): error: 'x' is used after it was moved from on line 35 - give it a new value first, or write 'unchecked_moved_from(x)' to look at what the move left
+pure2-use-after-move-error.cpp2(43,19): error: 'x' is moved from in a loop, so the next iteration would use a moved-from value - give it a new value before it is used again
+pure2-use-after-move-error.cpp2(50,23): error: 'x' is used after it was moved from on line 49 - give it a new value first, or write 'unchecked_moved_from(x)' to look at what the move left
+pure2-use-after-move-error.cpp2(57,9): error: 'x' is used after it was moved from on line 56 - give it a new value first, or write 'unchecked_moved_from(x)' to look at what the move left
+pure2-use-after-move-error.cpp2(62,10): error: 'x' is used after it was moved from on line 61 - give it a new value first, or write 'unchecked_moved_from(x)' to look at what the move left
+pure2-use-after-move-error.cpp2(69,14): error: 'x' is used after it was moved from on line 68 - give it a new value first, or write 'unchecked_moved_from(x)' to look at what the move left
+
